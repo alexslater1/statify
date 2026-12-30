@@ -43,6 +43,11 @@ export function formatPercent(share: number): string {
   return `${ONE_PLACE.format(share * 100)}%`;
 }
 
+/** A place in a ranking: 1234 as "#1,234", or a dash for none. */
+export function formatRank(rank: number | null): string {
+  return rank === null ? "–" : `#${formatNumber(rank)}`;
+}
+
 /** Listening time in hours, with a decimal under 10: "1.5 h", "1,234 h". */
 export function formatHours(ms: number): string {
   const hours = ms / 3_600_000;

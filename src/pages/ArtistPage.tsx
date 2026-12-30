@@ -1,22 +1,23 @@
 import { useMemo } from "react";
 import { RankedBars } from "../charts/RankedBars.tsx";
+import { BackLink } from "../components/BackLink.tsx";
 import { Card } from "../components/Card.tsx";
 import { MonthColumns } from "../components/MonthColumns.tsx";
 import { StatTiles } from "../components/StatTiles.tsx";
+import { YearTable } from "../components/YearTable.tsx";
 import {
   countOf,
-  formatDay,
   formatHours,
   formatNumber,
   formatPercent,
+  formatRank,
 } from "../lib/format.ts";
 import type { Artist, History } from "../lib/history.ts";
 import type { Library } from "../lib/library.ts";
-import { HOME } from "../lib/route.ts";
-import { artistStats, type ArtistYear } from "../lib/stats/artist.ts";
+import { songHref } from "../lib/route.ts";
+import { artistStats } from "../lib/stats/artist.ts";
 import type { Period } from "../lib/stats/period.ts";
 import "../styles/overview.css";
-import "../styles/artist.css";
 
 const HOUR = 3_600_000;
 
@@ -33,9 +34,7 @@ export function ArtistPage({
 }: ArtistPageProps) {
   return (
     <>
-      <a className="back-link" href={HOME}>
-        ← Your listening
-      </a>
+      <BackLink />
       {artist && period ? (
         <Listening history={history} period={period} artist={artist} />
       ) : (
@@ -116,7 +115,14 @@ function Listening({
       </Card>
       <div className="card-pair">
         <Card title="Year by year" sub="Ranked by time listened.">
-          <Years years={stats.years} period={period} />
+          <YearTable
+            headings={["Rank", "Time", "Share of listening"]}
+            rows={stats.years.map(({ year, rank, ms, share }) => ({
+              year,
+              cells: [formatRank(rank), formatHours(ms), formatPercent(share)],
+            }))}
+            period={period}
+          />
         </Card>
         {stats.topSongs.length > 0 && (
           <Card title="Top songs" sub="By plays of 30 seconds or more.">
@@ -124,6 +130,7 @@ function Listening({
               rows={stats.topSongs.map((s) => ({
                 key: s.song,
                 name: history.songs[s.song].title,
+                href: songHref(history.songs[s.song], artist),
                 value: s.plays,
                 valueText: formatNumber(s.plays),
                 tip: {
@@ -141,51 +148,4 @@ function Listening({
       </div>
     </>
   );
-}
-
-function Years({ years, period }: { years: ArtistYear[]; period: Period }) {
-  return (
-    <table className="years">
-      <thead>
-        <tr>
-          <th scope="col">Year</th>
-          <th scope="col">Rank</th>
-          <th scope="col">Time</th>
-          <th scope="col">Share of listening</th>
-        </tr>
-      </thead>
-      <tbody>
-        {years.map(({ year, rank, ms, share }) => {
-          const covered = coverage(year, period);
-          return (
-            <tr key={year}>
-              <th scope="row">
-                {year}
-                {covered && <span className="covered">{covered}</span>}
-              </th>
-              <td>{formatRank(rank)}</td>
-              <td>{formatHours(ms)}</td>
-              <td>{formatPercent(share)}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
-
-/** Which part of a year the data covers, or null for all of it. */
-function coverage(year: string, { first, last }: Period): string | null {
-  const from = first > `${year}-01-01` ? `from ${dayInYear(first)}` : null;
-  const to = last < `${year}-12-31` ? `to ${dayInYear(last)}` : null;
-  return from || to ? [from, to].filter(Boolean).join(" ") : null;
-}
-
-/** "2025-11-07" as "7 Nov". */
-function dayInYear(day: string): string {
-  return formatDay(day).slice(0, -5);
-}
-
-function formatRank(rank: number | null): string {
-  return rank === null ? "–" : `#${formatNumber(rank)}`;
 }

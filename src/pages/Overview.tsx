@@ -28,7 +28,7 @@ import {
 } from "../lib/format.ts";
 import type { Artist, History } from "../lib/history.ts";
 import type { Library } from "../lib/library.ts";
-import { artistHref } from "../lib/route.ts";
+import { artistHref, songHref } from "../lib/route.ts";
 import type { Export } from "../lib/spotify/exports.ts";
 import { newArtists } from "../lib/stats/discovery.ts";
 import { months, type Period } from "../lib/stats/period.ts";
@@ -170,6 +170,7 @@ function Listening({ history, period }: { history: History; period: Period }) {
             rows={stats.topSongs.map((s) => ({
               key: s.song,
               name: songs[s.song].title,
+              href: songHref(songs[s.song], artists[songs[s.song].artist]),
               by: artists[songs[s.song].artist].name,
               byHref: artistHref(artists[songs[s.song].artist]),
               value: s.plays,

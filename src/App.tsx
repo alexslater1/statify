@@ -9,6 +9,7 @@ import { buildLibrary } from "./lib/library.ts";
 import { HOME, parseRoute } from "./lib/route.ts";
 import { ArtistPage } from "./pages/ArtistPage.tsx";
 import { Overview } from "./pages/Overview.tsx";
+import { SongPage } from "./pages/SongPage.tsx";
 import { Welcome } from "./pages/Welcome.tsx";
 
 export default function App() {
@@ -28,11 +29,19 @@ function Site() {
   const hash = useHash();
   const route = parseRoute(hash);
   const artist =
-    route.page === "artist"
-      ? library?.history.artists.find((a) => a.key === route.key)
+    route.page === "overview"
+      ? undefined
+      : library?.history.artists.find((a) => a.key === route.artist);
+  const song =
+    route.page === "song" && artist
+      ? library?.history.songs.find(
+          (s) => s.artist === artist.id && s.key === route.song,
+        )
       : undefined;
 
-  const title = artist ? `${artist.name} · Statify` : "Statify";
+  let title = "Statify";
+  if (route.page === "artist" && artist) title = `${artist.name} · Statify`;
+  if (song && artist) title = `${song.title} by ${artist.name} · Statify`;
   useEffect(() => {
     document.title = title;
   }, [title]);
@@ -66,6 +75,8 @@ function Site() {
           <Welcome onAdd={add} reading={reading} notice={notice} />
         ) : route.page === "artist" ? (
           <ArtistPage library={library} artist={artist} />
+        ) : route.page === "song" ? (
+          <SongPage library={library} song={song} />
         ) : (
           <Overview
             exports={exports}
