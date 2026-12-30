@@ -18,6 +18,8 @@ interface ChartFrameProps<K> {
   height: number;
   /** Lets the chart scroll sideways when it's wider than the page. */
   scroll?: boolean;
+  /** -1 to leave it out of the Tab key's stops. */
+  tabIndex?: number;
   /** The mark a keyboard user starts on. */
   first(): K;
   /** Where an arrow key leads from a mark, or null if it isn't a move. */
@@ -35,7 +37,7 @@ interface ChartFrameProps<K> {
  * between marks, and the tooltip and screen readers give the active one.
  */
 export function ChartFrame<K>(props: ChartFrameProps<K>) {
-  const { label, height, scroll, children } = props;
+  const { label, height, scroll, tabIndex = 0, children } = props;
   const [ref, width] = useWidth<HTMLDivElement>();
   const tooltip = useTooltipControl();
   const [active, setActive] = useState<K | null>(null);
@@ -60,7 +62,7 @@ export function ChartFrame<K>(props: ChartFrameProps<K>) {
         ref={ref}
         role="img"
         aria-label={`${label}. Use the arrow keys to go through it.`}
-        tabIndex={0}
+        tabIndex={tabIndex}
         style={width === 0 ? { minHeight: height } : undefined}
         onFocus={(e) => {
           // Only from the keyboard: a click shouldn't pick a mark

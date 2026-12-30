@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { html, text } from "../test/render.tsx";
-import { RankedBars } from "./RankedBars.tsx";
+import { RankedBars, type Ranked } from "./RankedBars.tsx";
 import { quantileBins } from "./scale.ts";
 import { ScaleLegend } from "./ScaleLegend.tsx";
+import { SmallMultiples } from "./SmallMultiples.tsx";
 
 describe("ScaleLegend", () => {
   const bins = quantileBins(Array.from({ length: 70 }, (_, i) => i + 1));
@@ -51,32 +52,76 @@ describe("RankedBars", () => {
     },
   ];
 
+  const list = (items: Ranked[]) => (
+    <RankedBars items={items} row={(r) => r} id="test" label="Test" />
+  );
+
   it("numbers each row and gives its value", () => {
-    expect(text(<RankedBars rows={rows} />)).toBe(
+    expect(text(list(rows))).toBe(
       " 1 Paper Lanterns · The Test Pilots 40 2 Sundial 10 ",
     );
   });
 
   it("links names that have a page, instead of focusing the row", () => {
     const [first, second] = html(
-      <RankedBars
-        rows={[{ ...rows[0], byHref: "#/artist/thetestpilots" }, rows[1]]}
-      />,
+      list([{ ...rows[0], byHref: "#/artist/thetestpilots" }, rows[1]]),
     ).split("</li>");
-    expect(first).toContain(
-      'href="#/artist/thetestpilots">The Test Pilots</a>',
+    expect(first).toMatch(
+      /<a [^>]*href="#\/artist\/thetestpilots" tabindex="0">The Test Pilots/,
     );
-    expect(first).not.toContain("tabindex");
+    expect(first).not.toMatch(/<li[^>]*tabindex/);
     expect(second).not.toContain("href");
-    expect(second).toContain('tabindex="0"');
+    expect(second).toMatch(/<li[^>]*tabindex="-1"/); // arrow keys reach it
   });
 
   it("sizes bars against the longest", () => {
     const widths = [
-      ...html(<RankedBars rows={rows} />).matchAll(
-        /width:calc\(\(100% - 8ch\) \* ([\d.]+)\)/g,
-      ),
+      ...html(list(rows)).matchAll(/width:calc\(\(100% - 8ch\) \* ([\d.]+)\)/g),
     ].map((m) => Number(m[1]));
     expect(widths).toEqual([1, 0.25]);
+  });
+
+  it("draws only the rows near the top of a long list", () => {
+    const many = Array.from({ length: 5000 }, (_, i) => ({
+      ...rows[1],
+      key: i,
+    }));
+    const page = html(list(many));
+    expect(page.match(/<li/g)).toHaveLength(21);
+    // The rest is empty space, so the scrollbar is right
+    expect(page).toContain(`padding-bottom:${(5000 - 21) * 29}px`);
+    expect(page).toContain('aria-setsize="5000"');
+  });
+});
+
+describe("SmallMultiples", () => {
+  const page = (count: number) =>
+    html(
+      <SmallMultiples
+        items={Array.from({ length: count }, (_, i) => i)}
+        panel={(i) => ({
+          key: i,
+          name: `Artist ${i}`,
+          href: `#/artist/${i}`,
+          note: "1 h",
+          values: [1, 2],
+          tip: () => ({ value: "1 h" }),
+        })}
+        firstLabel="Jan"
+        lastLabel="Feb"
+        label={(name) => name}
+        id="test"
+      />,
+    );
+
+  it("draws only the panels near the top of a long list", () => {
+    // Two rows of three in view, one part in view and two spare
+    expect(page(3000).match(/<li/g)).toHaveLength(15);
+    expect(page(3000)).toContain('aria-setsize="3000"');
+    expect(page(4).match(/<li/g)).toHaveLength(4);
+  });
+
+  it("only has the Tab key stop at one panel's name and chart", () => {
+    expect(page(3000).match(/tabindex="0"/g)).toHaveLength(2);
   });
 });

@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 import { Calendar } from "../charts/Calendar.tsx";
-import { RankedBars } from "../charts/RankedBars.tsx";
+import { scrollSub } from "../charts/layout.ts";
+import { BARS_SHOWN, RankedBars } from "../charts/RankedBars.tsx";
 import { quantileBins } from "../charts/scale.ts";
 import { ScaleLegend } from "../charts/ScaleLegend.tsx";
-import { SmallMultiples } from "../charts/SmallMultiples.tsx";
+import { PANELS_SHOWN, SmallMultiples } from "../charts/SmallMultiples.tsx";
 import { WeekHourChart } from "../charts/WeekHourChart.tsx";
 import { Card } from "../components/Card.tsx";
 import type { Exports } from "../components/exports.ts";
@@ -82,8 +83,12 @@ export function Overview({ exports, library, ...data }: OverviewProps) {
 /** Everything the charts show, worked out once. */
 function listeningStats(history: History, period: Period) {
   const { streams, missingDays } = history;
-  const top = topArtists(streams, 10);
-  const trends = top.slice(0, 6);
+  const top = topArtists(streams);
+  const trends = artistMonths(
+    streams,
+    period,
+    top.map((a) => a.artist),
+  );
   return {
     totals: totals(streams, period, missingDays),
     months: series(streams, period, "month", missingDays),
@@ -91,13 +96,9 @@ function listeningStats(history: History, period: Period) {
     newArtists: newArtists(history, period),
     weekHours: weekdayHour(streams),
     topArtists: top,
-    topSongs: topSongs(streams, 10),
-    trends,
-    trendMonths: artistMonths(
-      streams,
-      period,
-      trends.map((t) => t.artist),
-    ),
+    topSongs: topSongs(streams),
+    // Each artist's months, most listened to first
+    trends: top.map((a, i) => ({ ...a, months: trends[i] })),
   };
 }
 
@@ -146,9 +147,18 @@ function Listening({ history, period }: { history: History; period: Period }) {
 
       <h2 className="section-title">Most played</h2>
       <div className="card-pair">
-        <Card title="Top artists" sub="By time listened.">
+        <Card
+          title="Top artists"
+          sub={scrollSub(
+            "By time listened.",
+            stats.topArtists.length > BARS_SHOWN,
+          )}
+        >
           <RankedBars
-            rows={stats.topArtists.map((a) => ({
+            id="artists"
+            label="Artists by time listened"
+            items={stats.topArtists}
+            row={(a) => ({
               key: a.artist,
               name: artists[a.artist].name,
               href: artistHref(artists[a.artist]),
@@ -162,12 +172,21 @@ function Listening({ history, period }: { history: History; period: Period }) {
                   `${formatPercent(a.ms / stats.totals.ms)} of your listening`,
                 ],
               },
-            }))}
+            })}
           />
         </Card>
-        <Card title="Top songs" sub="By plays of 30 seconds or more.">
+        <Card
+          title="Top songs"
+          sub={scrollSub(
+            "By plays of 30 seconds or more.",
+            stats.topSongs.length > BARS_SHOWN,
+          )}
+        >
           <RankedBars
-            rows={stats.topSongs.map((s) => ({
+            id="songs"
+            label="Songs by plays"
+            items={stats.topSongs}
+            row={(s) => ({
               key: s.song,
               name: songs[s.song].title,
               href: songHref(songs[s.song], artists[songs[s.song].artist]),
@@ -183,13 +202,16 @@ function Listening({ history, period }: { history: History; period: Period }) {
                   `${formatHours(s.ms)} in all`,
                 ],
               },
-            }))}
+            })}
           />
         </Card>
       </div>
       <Card
-        title="Your top artists, month by month"
-        sub="Hours each month for your six most-played artists. The panels share one scale, so heights compare directly."
+        title="Your artists, month by month"
+        sub={scrollSub(
+          "Hours each month, most-played artists first. Each has its own scale, so compare their shapes rather than their heights.",
+          stats.trends.length > PANELS_SHOWN,
+        )}
       >
         <TopArtistMonths stats={stats} period={period} artists={artists} />
       </Card>
@@ -420,23 +442,22 @@ function TopArtistMonths({
     `${MONTHS[Number(month.slice(5)) - 1]} ’${month.slice(2, 4)}`;
   return (
     <SmallMultiples
-      multiples={stats.trends.map((t, i) => ({
-        key: t.artist,
-        name: artists[t.artist].name,
-        href: artistHref(artists[t.artist]),
-        total: formatHours(t.ms),
-        values: stats.trendMonths[i].map((ms) => ms / HOUR),
-      }))}
+      id="trends"
+      items={stats.trends}
+      panel={({ artist, ms, months }) => ({
+        key: artist,
+        name: artists[artist].name,
+        href: artistHref(artists[artist]),
+        note: `${formatHours(ms)} · peak ${formatHours(Math.max(...months))}`,
+        values: months,
+        tip: (i) => ({
+          value: formatHours(months[i]),
+          lines: [artists[artist].name, formatMonth(monthKeys[i])],
+        }),
+      })}
       firstLabel={short(monthKeys[0])}
       lastLabel={short(monthKeys[monthKeys.length - 1])}
       label={(name) => `Hours each month listening to ${name}`}
-      tip={(m, i) => ({
-        value: formatHours(stats.trendMonths[m][i]),
-        lines: [
-          artists[stats.trends[m].artist].name,
-          formatMonth(monthKeys[i]),
-        ],
-      })}
     />
   );
 }

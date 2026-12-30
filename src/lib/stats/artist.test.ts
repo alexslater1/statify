@@ -20,12 +20,11 @@ const history = buildHistory(
   ],
   [],
 );
-const stats = (name: string, limit?: number) =>
+const stats = (name: string) =>
   artistStats(
     history,
     wholeHistory(history),
     history.artists.find((a) => a.name === name)!.id,
-    limit,
   );
 
 describe("artistStats", () => {
@@ -87,15 +86,13 @@ describe("artistStats", () => {
   });
 
   it("lists only their songs, by plays", () => {
-    const titles = (limit?: number) =>
-      stats("The Test Pilots", limit).topSongs.map((s) => [
-        history.songs[s.song].title,
-        s.plays,
-      ]);
-    expect(titles()).toEqual([
+    const titles = stats("The Test Pilots").topSongs.map((s) => [
+      history.songs[s.song].title,
+      s.plays,
+    ]);
+    expect(titles).toEqual([
       ["A", 2],
       ["D", 2],
     ]);
-    expect(titles(1)).toEqual([["A", 2]]);
   });
 });

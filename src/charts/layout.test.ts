@@ -4,6 +4,9 @@ import {
   moveAlong,
   moveInCalendar,
   moveInGrid,
+  moveInList,
+  rowsToDraw,
+  scrollSub,
   spaced,
   weekColumn,
   yearsBetween,
@@ -143,5 +146,75 @@ describe("spaced", () => {
     expect(
       spaced(["2024", "2025", undefined, undefined, "x"], middle, 30),
     ).toEqual([1, 4]);
+  });
+});
+
+describe("rowsToDraw", () => {
+  it("draws the rows in view and a few either side", () => {
+    expect(rowsToDraw(100, 5000, 10, 10)).toEqual({
+      first: 100,
+      start: 90,
+      end: 121,
+    });
+  });
+
+  it("stops at the ends of the list", () => {
+    expect(rowsToDraw(0, 5000, 10, 10)).toEqual({
+      first: 0,
+      start: 0,
+      end: 21,
+    });
+    expect(rowsToDraw(4990, 5000, 10, 10)).toMatchObject({
+      start: 4980,
+      end: 5000,
+    });
+    expect(rowsToDraw(0, 3, 10, 10)).toEqual({ first: 0, start: 0, end: 3 });
+    expect(rowsToDraw(0, 0, 10, 10)).toEqual({ first: 0, start: 0, end: 0 });
+  });
+
+  it("shows the end of a list that's got shorter", () => {
+    expect(rowsToDraw(4000, 50, 10, 10)).toEqual({
+      first: 40,
+      start: 30,
+      end: 50,
+    });
+  });
+});
+
+describe("moveInList", () => {
+  it.each([
+    ["ArrowDown", 21],
+    ["ArrowUp", 19],
+    ["PageDown", 30],
+    ["PageUp", 10],
+    ["Home", 0],
+    ["End", 99],
+  ])("goes from row 20 of 100 with %s", (key, to) => {
+    expect(moveInList(20, key, 100, 10)).toBe(to);
+  });
+
+  it("stops at the ends, and ignores other keys", () => {
+    expect(moveInList(99, "ArrowDown", 100, 10)).toBe(99);
+    expect(moveInList(3, "PageUp", 100, 10)).toBe(0);
+    expect(moveInList(3, "Tab", 100, 10)).toBeNull();
+    expect(moveInList(3, "ArrowRight", 100, 10)).toBeNull();
+  });
+
+  it.each([
+    ["ArrowDown", 23],
+    ["ArrowLeft", 19],
+    ["ArrowRight", 21],
+    ["PageUp", 14],
+  ])("goes from item 20 in rows of 3 with %s", (key, to) => {
+    expect(moveInList(20, key, 100, 2, 3)).toBe(to);
+  });
+});
+
+describe("scrollSub", () => {
+  it("only mentions scrolling when there's some to do", () => {
+    expect(scrollSub("By plays.", false)).toBe("By plays.");
+    expect(scrollSub("By plays.", true)).toBe(
+      "By plays. Scroll to see them all.",
+    );
   });
 });

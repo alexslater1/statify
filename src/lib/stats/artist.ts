@@ -34,7 +34,6 @@ export function artistStats(
   history: History,
   period: Period,
   artist: number,
-  songLimit = Infinity,
 ): ArtistStats {
   const streams = streamsIn(history, period);
   const own = streams.filter((s) => s.artist === artist);
@@ -69,7 +68,7 @@ export function artistStats(
       topSongs: topSongs(ownByMonth.get(m.key) ?? [], 3),
     })),
     years: [...byYear].map(([year, ms]) => ({ year, ...standing(ms, artist) })),
-    topSongs: topSongs(own, songLimit),
+    topSongs: topSongs(own),
   };
 }
 

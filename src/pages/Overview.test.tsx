@@ -67,6 +67,17 @@ describe("Overview", () => {
     );
   });
 
+  it("gives each artist's total and busiest month", () => {
+    const HOUR = 3_600_000;
+    const words = overview(
+      historyFile("export", 0, [
+        stream("2025-01-01 10:00", undefined, undefined, HOUR),
+        stream("2025-02-01 10:00", undefined, undefined, 2 * HOUR),
+      ]),
+    );
+    expect(words).toContain("The Test Pilots 3 h · peak 2 h");
+  });
+
   it("says when you listen most", () => {
     // Noon UTC is 13:00 in UK summer time; 12 July 2025 was a Saturday
     const words = overview(

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { rememberScroll, savedPageScroll } from "./scroll.ts";
 
 const SETTLE_MS = 500;
 
@@ -23,7 +24,7 @@ export function useHash(): string {
     window.history.scrollRestoration = "manual";
     const remember = (e: MouseEvent) => {
       if (e.target instanceof Element && e.target.closest('a[href^="#"]')) {
-        window.history.replaceState({ scrollY: window.scrollY }, "");
+        rememberScroll();
       }
     };
     document.addEventListener("click", remember, true);
@@ -33,8 +34,7 @@ export function useHash(): string {
     };
   }, []);
   useLayoutEffect(() => {
-    const state = window.history.state as { scrollY?: number } | null;
-    const y = state?.scrollY ?? 0;
+    const y = savedPageScroll();
     window.scrollTo(0, y);
     if (y === 0) return;
     // Charts change height as they're measured and drawn, which moves the

@@ -74,7 +74,7 @@ function Site() {
         ) : library === null ? (
           <Welcome onAdd={add} reading={reading} notice={notice} />
         ) : route.page === "artist" ? (
-          <ArtistPage library={library} artist={artist} />
+          <ArtistPage key={hash} library={library} artist={artist} />
         ) : route.page === "song" ? (
           <SongPage library={library} song={song} />
         ) : (

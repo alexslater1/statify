@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { RankedBars } from "../charts/RankedBars.tsx";
+import { scrollSub } from "../charts/layout.ts";
+import { BARS_SHOWN, RankedBars } from "../charts/RankedBars.tsx";
 import { BackLink } from "../components/BackLink.tsx";
 import { Card } from "../components/Card.tsx";
 import { MonthColumns } from "../components/MonthColumns.tsx";
@@ -57,7 +58,7 @@ function Listening({
   artist: Artist;
 }) {
   const stats = useMemo(
-    () => artistStats(history, period, artist.id, 10),
+    () => artistStats(history, period, artist.id),
     [history, period, artist],
   );
   return (
@@ -125,9 +126,18 @@ function Listening({
           />
         </Card>
         {stats.topSongs.length > 0 && (
-          <Card title="Top songs" sub="By plays of 30 seconds or more.">
+          <Card
+            title="Top songs"
+            sub={scrollSub(
+              "By plays of 30 seconds or more.",
+              stats.topSongs.length > BARS_SHOWN,
+            )}
+          >
             <RankedBars
-              rows={stats.topSongs.map((s) => ({
+              id="songs"
+              label={`Songs by ${artist.name}, by plays`}
+              items={stats.topSongs}
+              row={(s) => ({
                 key: s.song,
                 name: history.songs[s.song].title,
                 href: songHref(history.songs[s.song], artist),
@@ -141,7 +151,7 @@ function Listening({
                     `${formatPercent(s.plays / stats.plays)} of your ${artist.name} plays`,
                   ],
                 },
-              }))}
+              })}
             />
           </Card>
         )}

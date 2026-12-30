@@ -132,3 +132,53 @@ export function moveInCalendar(
   const day = addDays(from, days);
   return day < first ? first : day > last ? last : day;
 }
+
+/**
+ * The rows of a long list to draw when it's scrolled to row `top` and shows
+ * `shown` at once: from `start` up to but not including `end`, with `spare`
+ * either side of those in view. `first` is the first in view.
+ */
+export function rowsToDraw(
+  top: number,
+  rows: number,
+  shown: number,
+  spare: number,
+) {
+  // The list may have got shorter since it was scrolled
+  const first = Math.min(top, Math.max(0, rows - shown));
+  return {
+    first,
+    start: Math.max(0, first - spare),
+    // One more, for when the first and last in view are both cut off
+    end: Math.min(rows, first + shown + 1 + spare),
+  };
+}
+
+/**
+ * Where a key leads from one item to another in a long list, or null if it
+ * isn't a move. The list has `columns` items to a row and shows `shown` rows.
+ */
+export function moveInList(
+  from: number,
+  key: string,
+  count: number,
+  shown: number,
+  columns = 1,
+): number | null {
+  const steps: Record<string, number> = {
+    ArrowDown: columns,
+    ArrowUp: -columns,
+    PageDown: columns * shown,
+    PageUp: -columns * shown,
+    Home: -from,
+    End: count - 1 - from,
+    ...(columns > 1 && { ArrowLeft: -1, ArrowRight: 1 }),
+  };
+  if (!(key in steps)) return null;
+  return Math.max(0, Math.min(count - 1, from + steps[key]));
+}
+
+/** What a card says under its title, if what's in it scrolls. */
+export function scrollSub(sub: string, scrolls: boolean): string {
+  return scrolls ? `${sub} Scroll to see them all.` : sub;
+}

@@ -1,7 +1,18 @@
+.multiples-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Every row is the same height, so it's known where each one goes */
 .multiples {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px 24px;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: var(--panel-height);
+  gap: var(--row-gap) 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .multiple-head {
@@ -9,6 +20,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  height: 21px;
   margin-bottom: 4px;
 }
 
@@ -20,20 +32,8 @@
   white-space: nowrap;
 }
 
-.multiple-total {
+.multiple-note {
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
-}
-
-@media (max-width: 860px) {
-  .multiples {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 520px) {
-  .multiples {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
