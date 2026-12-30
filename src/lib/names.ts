@@ -55,6 +55,17 @@ export function matchKey(name: string): string {
   return folded.normalize("NFKD").replace(/[^\p{L}\p{N}_]/gu, "") || folded;
 }
 
+/**
+ * Each word of a name as a matchKey: "Don't Look (Down)" is "dont", "look" and
+ * "down".
+ */
+export function matchWords(name: string): string[] {
+  return name
+    .split(/[\s\p{Pd}/()[\]&+,.]+/u)
+    .map(matchKey)
+    .filter(Boolean);
+}
+
 // Python's str.casefold() for the letters where it differs from lower case
 // after decomposing: German ß and Greek final sigma.
 function casefold(text: string): string {

@@ -60,7 +60,7 @@ function Site() {
 
   return (
     <>
-      <TopBar />
+      <TopBar history={library?.history ?? null} />
       <FileDrop
         onDrop={(picked) => {
           // The overview says how adding them goes

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchKey, songTitle } from "./names.ts";
+import { matchKey, matchWords, songTitle } from "./names.ts";
 
 describe("songTitle", () => {
   it.each([
@@ -110,5 +110,17 @@ describe("matchKey", () => {
 
   it("uses the lower-case name when nothing would be left", () => {
     expect(matchKey("!!! ?")).toBe("!!! ?");
+  });
+});
+
+describe("matchWords", () => {
+  it.each([
+    ["Don't Look (Down)", ["dont", "look", "down"]],
+    ["AC/Sample - Live", ["ac", "sample", "live"]],
+    ["Café  Été", ["cafe", "ete"]],
+    ["!!!", ["!!!"]],
+    ["  ", []],
+  ])("splits %j", (name, words) => {
+    expect(matchWords(name)).toEqual(words);
   });
 });
