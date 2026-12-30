@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { Calendar } from "../charts/Calendar.tsx";
-import { ColumnChart } from "../charts/ColumnChart.tsx";
 import { RankedBars } from "../charts/RankedBars.tsx";
 import { quantileBins } from "../charts/scale.ts";
 import { ScaleLegend } from "../charts/ScaleLegend.tsx";
@@ -10,6 +9,7 @@ import { Card } from "../components/Card.tsx";
 import type { Exports } from "../components/exports.ts";
 import { ExportsCard } from "../components/ExportsCard.tsx";
 import { Flag } from "../components/Flag.tsx";
+import { MonthColumns } from "../components/MonthColumns.tsx";
 import { StatTiles } from "../components/StatTiles.tsx";
 import { dataProblems } from "../lib/coverage.ts";
 import { addDays, weekday } from "../lib/dates.ts";
@@ -26,23 +26,20 @@ import {
   MONTHS,
   WEEKDAYS,
 } from "../lib/format.ts";
-import { buildHistory, type History } from "../lib/history.ts";
+import type { Artist, History } from "../lib/history.ts";
+import type { Library } from "../lib/library.ts";
+import { artistHref } from "../lib/route.ts";
 import type { Export } from "../lib/spotify/exports.ts";
-import { findGaps, mergeExports } from "../lib/spotify/merge.ts";
 import { newArtists } from "../lib/stats/discovery.ts";
-import { months, wholeHistory, type Period } from "../lib/stats/period.ts";
-import {
-  artistMonths,
-  series,
-  weekdayHour,
-  type Bucket,
-} from "../lib/stats/series.ts";
+import { months, type Period } from "../lib/stats/period.ts";
+import { artistMonths, series, weekdayHour } from "../lib/stats/series.ts";
 import { topArtists, topSongs } from "../lib/stats/top.ts";
 import { totals } from "../lib/stats/totals.ts";
 import "../styles/overview.css";
 
 type OverviewProps = Pick<Exports, "reading" | "notice"> & {
   exports: Export[];
+  library: Library;
   onAdd: Exports["add"];
   onRemove: Exports["remove"];
   onRemoveFile: Exports["removeFile"];
@@ -51,14 +48,8 @@ type OverviewProps = Pick<Exports, "reading" | "notice"> & {
 const HOUR = 3_600_000;
 
 /** What the app shows once there's data: the listening, then the exports. */
-export function Overview({ exports, ...data }: OverviewProps) {
-  const { overlaps, gaps, history, period } = useMemo(() => {
-    const { records, overlaps } = mergeExports(exports);
-    const gaps = findGaps(exports);
-    const history = buildHistory(records, gaps);
-    const period = history.streams.length > 0 ? wholeHistory(history) : null;
-    return { overlaps, gaps, history, period };
-  }, [exports]);
+export function Overview({ exports, library, ...data }: OverviewProps) {
+  const { overlaps, gaps, history, period } = library;
   // Oldest first, like the files in each
   const inOrder = [...exports].sort(
     (a, b) => compare(a.from, b.from) || compare(a.to, b.to),
@@ -160,6 +151,7 @@ function Listening({ history, period }: { history: History; period: Period }) {
             rows={stats.topArtists.map((a) => ({
               key: a.artist,
               name: artists[a.artist].name,
+              href: artistHref(artists[a.artist]),
               value: a.ms,
               valueText: formatHours(a.ms),
               tip: {
@@ -179,6 +171,7 @@ function Listening({ history, period }: { history: History; period: Period }) {
               key: s.song,
               name: songs[s.song].title,
               by: artists[songs[s.song].artist].name,
+              byHref: artistHref(artists[songs[s.song].artist]),
               value: s.plays,
               valueText: formatNumber(s.plays),
               tip: {
@@ -197,11 +190,7 @@ function Listening({ history, period }: { history: History; period: Period }) {
         title="Your top artists, month by month"
         sub="Hours each month for your six most-played artists. The panels share one scale, so heights compare directly."
       >
-        <TopArtistMonths
-          stats={stats}
-          period={period}
-          artistName={artistName}
-        />
+        <TopArtistMonths stats={stats} period={period} artists={artists} />
       </Card>
     </>
   );
@@ -246,42 +235,32 @@ function HoursPerMonth({
   missingDays: string[];
   artistName(id: number | null): string | null;
 }) {
-  const partial = stats.months.some((m) => m.partial);
-  const missing = new Set(missingDays);
   return (
     <Card
       title="Hours per month"
       sub={
-        partial
+        stats.months.some((m) => m.partial)
           ? "Faded columns are months your data only partly covers."
           : undefined
       }
     >
-      <ColumnChart
+      <MonthColumns
         label="Hours listened each month"
+        months={stats.months}
+        period={period}
+        missingDays={missingDays}
         format={(hours) => formatHours(hours * HOUR)}
-        columns={stats.months.map((m, i) => {
+        value={(m) => m.ms / HOUR}
+        tip={(m) => {
           const top = artistName(m.topArtist);
           return {
-            value: m.ms / HOUR,
-            ...monthLabels(m.key, i),
-            partial: m.partial,
-            tip: noData(m, period, missing)
-              ? {
-                  value: "No data",
-                  lines: [formatMonth(m.key), "None of your exports cover it"],
-                }
-              : {
-                  value: formatHours(m.ms),
-                  lines: [
-                    formatMonth(m.key),
-                    countOf(m.plays, "play"),
-                    ...(top ? [`Top artist: ${top}`] : []),
-                    ...(m.partial ? ["Your data only partly covers it"] : []),
-                  ],
-                },
+            value: formatHours(m.ms),
+            lines: [
+              countOf(m.plays, "play"),
+              ...(top ? [`Top artist: ${top}`] : []),
+            ],
           };
-        })}
+        }}
       />
     </Card>
   );
@@ -298,43 +277,30 @@ function NewArtists({
   missingDays: string[];
   artistName(id: number | null): string | null;
 }) {
-  const buckets = new Map(stats.months.map((m) => [m.key, m]));
-  const missing = new Set(missingDays);
   return (
     <Card
       title="New artists per month"
       sub="Artists you played for the first time. That means first in your data, so the first few months run high."
     >
-      <ColumnChart
+      <MonthColumns
         label="Artists played for the first time each month"
+        months={stats.months}
+        period={period}
+        missingDays={missingDays}
         format={formatNumber}
         whole
-        columns={stats.newArtists.map(({ month, artists }, i) => {
-          const bucket = buckets.get(month)!;
+        value={(_, i) => stats.newArtists[i].artists.length}
+        tip={(_, i) => {
+          const { artists } = stats.newArtists[i];
           const finds = artists.slice(0, 3).map((id) => artistName(id)!);
           return {
-            value: artists.length,
-            ...monthLabels(month, i),
-            partial: bucket.partial,
-            tip: noData(bucket, period, missing)
-              ? {
-                  value: "No data",
-                  lines: [formatMonth(month), "None of your exports cover it"],
-                }
-              : {
-                  value: countOf(artists.length, "new artist"),
-                  lines: [
-                    formatMonth(month),
-                    ...(finds.length > 0
-                      ? [`Most played since: ${formatList(finds)}`]
-                      : []),
-                    ...(bucket.partial
-                      ? ["Your data only partly covers it"]
-                      : []),
-                  ],
-                },
+            value: countOf(artists.length, "new artist"),
+            lines:
+              finds.length > 0
+                ? [`Most played since: ${formatList(finds)}`]
+                : [],
           };
-        })}
+        }}
       />
     </Card>
   );
@@ -442,11 +408,11 @@ function WeekHours({
 function TopArtistMonths({
   stats,
   period,
-  artistName,
+  artists,
 }: {
   stats: Stats;
   period: Period;
-  artistName(id: number | null): string | null;
+  artists: Artist[];
 }) {
   const monthKeys = months(period);
   const short = (month: string) =>
@@ -455,7 +421,8 @@ function TopArtistMonths({
     <SmallMultiples
       multiples={stats.trends.map((t, i) => ({
         key: t.artist,
-        name: artistName(t.artist)!,
+        name: artists[t.artist].name,
+        href: artistHref(artists[t.artist]),
         total: formatHours(t.ms),
         values: stats.trendMonths[i].map((ms) => ms / HOUR),
       }))}
@@ -464,34 +431,13 @@ function TopArtistMonths({
       label={(name) => `Hours each month listening to ${name}`}
       tip={(m, i) => ({
         value: formatHours(stats.trendMonths[m][i]),
-        lines: [artistName(stats.trends[m].artist)!, formatMonth(monthKeys[i])],
+        lines: [
+          artists[stats.trends[m].artist].name,
+          formatMonth(monthKeys[i]),
+        ],
       })}
     />
   );
-}
-
-/** A month's name under its column, with the year under the first of each. */
-function monthLabels(month: string, i: number) {
-  return {
-    label: MONTHS[Number(month.slice(5)) - 1],
-    sublabel: i === 0 || month.endsWith("-01") ? month.slice(0, 4) : undefined,
-  };
-}
-
-/** Whether no export covers any of the bucket's days in the period. */
-function noData(
-  { first, last }: Bucket,
-  period: Period,
-  missing: Set<string>,
-): boolean {
-  for (
-    let day = first < period.first ? period.first : first;
-    day <= last && day <= period.last;
-    day = addDays(day, 1)
-  ) {
-    if (!missing.has(day)) return false;
-  }
-  return true;
 }
 
 function compare(a: string, b: string): number {

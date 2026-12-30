@@ -68,7 +68,7 @@ Each period gets its own folder, so runs don't overwrite each other: `output/all
 
 ## The web app
 
-Statify is being rebuilt as a web app that runs entirely in your browser. So far it shows your totals, your hours each month, how long you listened every day, how many new artists you played each month, which days and hours you listen most, your top 10 artists and songs, and your top artists month by month. Below the charts it shows what your exports cover: each export's dates and files, where they overlap, and any gaps or missing files. The Python script above still has some things the app doesn't: streaks, biggest days, most plays in one day, weekly and monthly top 5s, longer lists, and picking a year or date range.
+Statify is being rebuilt as a web app that runs entirely in your browser. So far it shows your totals, your hours each month, how long you listened every day, how many new artists you played each month, which days and hours you listen most, your top 10 artists and songs, and your top artists month by month. Click an artist's name for their own page: their time, plays, rank and share of your listening, their hours each month, how they ranked each year, and your top songs by them. Below the charts it shows what your exports cover: each export's dates and files, where they overlap, and any gaps or missing files. The Python script above still has some things the app doesn't: streaks, biggest days, most plays in one day, weekly and monthly top 5s, longer lists, and picking a year or date range.
 
 It reads both kinds of export you can request on Spotify's [Privacy settings](https://www.spotify.com/account/privacy/) page:
 

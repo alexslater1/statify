@@ -1,24 +1,75 @@
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useExports } from "./components/exports.ts";
 import { FileDrop } from "./components/FileDrop.tsx";
+import { useTooltipControl } from "./components/tooltip.ts";
 import { TooltipProvider } from "./components/TooltipProvider.tsx";
 import { TopBar } from "./components/TopBar.tsx";
-import { Welcome } from "./pages/Welcome.tsx";
+import { useHash } from "./components/useHash.ts";
+import { buildLibrary } from "./lib/library.ts";
+import { HOME, parseRoute } from "./lib/route.ts";
+import { ArtistPage } from "./pages/ArtistPage.tsx";
 import { Overview } from "./pages/Overview.tsx";
+import { Welcome } from "./pages/Welcome.tsx";
 
 export default function App() {
-  const { exports, reading, notice, add, remove, removeFile } = useExports();
   return (
     <TooltipProvider>
+      <Site />
+    </TooltipProvider>
+  );
+}
+
+function Site() {
+  const { exports, reading, notice, add, remove, removeFile } = useExports();
+  const library = useMemo(
+    () => (exports?.length ? buildLibrary(exports) : null),
+    [exports],
+  );
+  const hash = useHash();
+  const route = parseRoute(hash);
+  const artist =
+    route.page === "artist"
+      ? library?.history.artists.find((a) => a.key === route.key)
+      : undefined;
+
+  const title = artist ? `${artist.name} · Statify` : "Statify";
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+
+  // What was clicked is gone on the new page, so its tooltip goes too, and
+  // the keyboard and screen readers start from the top
+  const main = useRef<HTMLElement>(null);
+  const shown = useRef(hash);
+  const { hide } = useTooltipControl();
+  useLayoutEffect(() => {
+    if (shown.current === hash) return;
+    shown.current = hash;
+    hide();
+    main.current?.focus({ preventScroll: true });
+  }, [hash, hide]);
+
+  return (
+    <>
       <TopBar />
-      <FileDrop onDrop={add} />
-      <main>
+      <FileDrop
+        onDrop={(picked) => {
+          // The overview says how adding them goes
+          if (route.page !== "overview") window.location.hash = HOME;
+          add(picked);
+        }}
+      />
+      <main ref={main} tabIndex={-1}>
         {exports === null ? (
           <p className="lede opening">Opening your data…</p>
-        ) : exports.length === 0 ? (
+        ) : library === null ? (
           <Welcome onAdd={add} reading={reading} notice={notice} />
+        ) : route.page === "artist" ? (
+          <ArtistPage library={library} artist={artist} />
         ) : (
           <Overview
             exports={exports}
+            library={library}
             onAdd={add}
             onRemove={remove}
             onRemoveFile={removeFile}
@@ -27,6 +78,6 @@ export default function App() {
           />
         )}
       </main>
-    </TooltipProvider>
+    </>
   );
 }

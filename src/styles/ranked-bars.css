@@ -15,7 +15,7 @@
 }
 
 .ranked-bars li:hover,
-.ranked-bars li:focus-visible {
+.ranked-bars li:focus-within {
   background: var(--wash);
 }
 

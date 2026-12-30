@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { buildLibrary } from "../lib/library.ts";
 import { loadExports } from "../lib/spotify/exports.ts";
 import { daily, historyFile, stream } from "../test/fixtures.ts";
 import { text } from "../test/render.tsx";
 import { Overview } from "./Overview.tsx";
 
 function overview(...files: Parameters<typeof loadExports>[0]) {
+  const exports = loadExports(files);
   return text(
     <Overview
-      exports={loadExports(files)}
+      exports={exports}
+      library={buildLibrary(exports)}
       onAdd={() => {}}
       onRemove={() => {}}
       onRemoveFile={() => {}}

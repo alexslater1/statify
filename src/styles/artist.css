@@ -1,0 +1,51 @@
+.back-link {
+  display: inline-block;
+  margin-bottom: 12px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.years {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.years th,
+.years td {
+  padding: 7px 0 7px 12px;
+  text-align: right;
+  vertical-align: top;
+}
+
+.years th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.years thead th {
+  padding-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.years tbody tr {
+  border-top: 1px solid var(--grid);
+}
+
+.years tbody th {
+  font-weight: 600;
+}
+
+.covered {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}

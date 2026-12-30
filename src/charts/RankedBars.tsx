@@ -1,11 +1,15 @@
+import { MaybeLink } from "../components/MaybeLink.tsx";
 import { useTooltip, type TooltipContent } from "../components/tooltip.ts";
 import "../styles/ranked-bars.css";
 
 export interface Ranked {
   key: string | number;
   name: string;
+  /** The page the name links to. */
+  href?: string;
   /** After the name, quieter, like a song's artist. */
   by?: string;
+  byHref?: string;
   value: number;
   /** Shown at the end of the bar, like "120 h". */
   valueText: string;
@@ -22,11 +26,21 @@ export function RankedBars({ rows }: { rows: Ranked[] }) {
   return (
     <ol className="ranked-bars">
       {rows.map((r, i) => (
-        <li key={r.key} tabIndex={0} {...tip(r.tip)}>
+        // A link in the row takes the focus, and shows the row's tooltip
+        <li
+          key={r.key}
+          tabIndex={r.href || r.byHref ? undefined : 0}
+          {...tip(r.tip)}
+        >
           <span className="rank">{i + 1}</span>
           <span className="ranked-name">
-            {r.name}
-            {r.by && <span className="by"> · {r.by}</span>}
+            <MaybeLink href={r.href}>{r.name}</MaybeLink>
+            {r.by && (
+              <span className="by">
+                {" · "}
+                <MaybeLink href={r.byHref}>{r.by}</MaybeLink>
+              </span>
+            )}
           </span>
           <span className="track">
             <span

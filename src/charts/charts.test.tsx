@@ -57,6 +57,20 @@ describe("RankedBars", () => {
     );
   });
 
+  it("links names that have a page, instead of focusing the row", () => {
+    const [first, second] = html(
+      <RankedBars
+        rows={[{ ...rows[0], byHref: "#/artist/thetestpilots" }, rows[1]]}
+      />,
+    ).split("</li>");
+    expect(first).toContain(
+      'href="#/artist/thetestpilots">The Test Pilots</a>',
+    );
+    expect(first).not.toContain("tabindex");
+    expect(second).not.toContain("href");
+    expect(second).toContain('tabindex="0"');
+  });
+
   it("sizes bars against the longest", () => {
     const widths = [
       ...html(<RankedBars rows={rows} />).matchAll(

@@ -1,4 +1,5 @@
 import { useState, type PointerEvent } from "react";
+import { MaybeLink } from "../components/MaybeLink.tsx";
 import {
   useTooltipControl,
   type TooltipContent,
@@ -10,6 +11,8 @@ import { moveAlong } from "./layout.ts";
 export interface Multiple {
   key: string | number;
   name: string;
+  /** The page the name links to. */
+  href?: string;
   /** Beside the name, like the total. */
   total: string;
   values: number[];
@@ -39,7 +42,9 @@ export function SmallMultiples(props: SmallMultiplesProps) {
       {props.multiples.map((m, i) => (
         <div key={m.key}>
           <div className="multiple-head">
-            <span className="multiple-name">{m.name}</span>
+            <span className="multiple-name">
+              <MaybeLink href={m.href}>{m.name}</MaybeLink>
+            </span>
             <span className="multiple-total">{m.total}</span>
           </div>
           <Panel {...props} multiple={m} index={i} top={top} />

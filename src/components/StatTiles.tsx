@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import "../styles/stat-tiles.css";
 
 export interface Stat {
@@ -10,7 +11,10 @@ export interface Stat {
 /** A row of headline numbers. */
 export function StatTiles({ stats }: { stats: Stat[] }) {
   return (
-    <dl className="stat-tiles">
+    <dl
+      className="stat-tiles"
+      style={{ "--tiles": stats.length } as CSSProperties}
+    >
       {stats.map(({ label, value, note }) => (
         <div key={label}>
           <dt>{label}</dt>
