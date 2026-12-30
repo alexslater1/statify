@@ -18,6 +18,8 @@ data/
 
 Each export only covers about the last year, so keep the old ones: every folder under `data/` with `StreamingHistory_music_*.json` files in it counts as one export, and they're merged into one history.
 
+The script only reads Account data. For your whole history, use the web app below with Spotify's Extended streaming history.
+
 ## Run it
 
 ```
@@ -68,7 +70,16 @@ Each period gets its own folder, so runs don't overwrite each other: `output/all
 
 Statify is being rebuilt as a web app that runs entirely in your browser. So far it charts your hours each month, how long you listened every day, which days and hours you listen most, your top 10 artists and songs, and your top artists month by month. Below the charts it shows what your exports cover: each export's dates and files, where they overlap, and any gaps or missing files. The Python script above still has more, like streaks, biggest days, weekly top 5s and new artists.
 
-To load your data, drop the `.zip` Spotify sends you, the folder it unzips to, or its `StreamingHistory_music_*.json` files anywhere on the page, or choose the zip or files with the button. Add as many exports as you have; they're merged as described in [Several exports](#several-exports). Nothing is uploaded. Only the streaming history files are read, not the rest of the export, and they're kept in your browser's storage (IndexedDB) so they're still there next time. Remove an export, or one of its files, from the page to delete it.
+It reads both kinds of export you can request on Spotify's [Privacy settings](https://www.spotify.com/account/privacy/) page:
+
+| Export | Covers | Takes | Files |
+|---|---|---|---|
+| **Extended streaming history** | Everything since you joined Spotify, including music videos | Up to 30 days | `Streaming_History_Audio_*.json`, `Streaming_History_Video_*.json` |
+| **Account data** | About the last year | Up to 5 days | `StreamingHistory_music_*.json` |
+
+To load your data, drop the `.zip` Spotify sends you, the folder it unzips to, or its streaming history files anywhere on the page, or choose the zip or files with the button. Add as many exports as you have. Where two overlap, the extended history is used, or else the newer export, as described in [Several exports](#several-exports). From the extended history, only music counts: podcasts and audiobooks are left out, and so are streams Spotify lists twice.
+
+Nothing is uploaded. Only the music streaming history files are read, not the rest of the export, and they're kept in your browser's storage (IndexedDB) so they're still there next time. From the extended history, only each stream's time, track, artist, album, Spotify ID and length are kept, not details like IP addresses or devices. Remove an export, or one of its files, from the page to delete it.
 
 It needs [Node.js](https://nodejs.org/) 24. The easiest way to get it is with [nvm](https://github.com/nvm-sh/nvm):
 

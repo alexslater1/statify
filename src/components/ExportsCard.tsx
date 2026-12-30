@@ -2,8 +2,10 @@ import type { Exports } from "./exports.ts";
 import { AddFiles } from "./AddFiles.tsx";
 import { Card } from "./Card.tsx";
 import { overlapNote } from "../lib/coverage.ts";
-import { countOf, formatEndTimes } from "../lib/format.ts";
+import { toLocal } from "../lib/dates.ts";
+import { countOf, formatDay, formatEndTimes } from "../lib/format.ts";
 import type { Export } from "../lib/spotify/exports.ts";
+import { compareHistoryFiles, historyFile } from "../lib/spotify/files.ts";
 import type { Overlap } from "../lib/spotify/merge.ts";
 import "../styles/button.css";
 import "../styles/exports-card.css";
@@ -28,7 +30,10 @@ export function ExportsCard({
   notice,
 }: ExportsCardProps) {
   return (
-    <Card title="Exports" sub="Where two overlap, the newer one is used.">
+    <Card
+      title="Exports"
+      sub="Where two overlap, the extended history is used, or else the newer one."
+    >
       <ul className="export-list">
         {exports.map((ex) => (
           <li key={ex.name}>
@@ -48,7 +53,7 @@ export function ExportsCard({
             </button>
             <ExportFiles
               ex={ex}
-              onRemove={(number) => onRemoveFile(ex.name, number)}
+              onRemove={(file) => onRemoveFile(ex.name, file)}
             />
           </li>
         ))}
@@ -56,16 +61,50 @@ export function ExportsCard({
       {overlaps.length > 0 && (
         <ul className="overlap-list">
           {overlaps.map((o) => (
-            <li key={`${o.older} ${o.newer}`}>{overlapNote(o)}</li>
+            <li key={`${o.unused} ${o.used}`}>{overlapNote(o)}</li>
           ))}
         </ul>
       )}
       <div className="add-more">
         <h3>Add another export</h3>
-        <p>Drop it anywhere on this page, or choose it below.</p>
+        <p>
+          Drop it anywhere on this page, or choose it below.{" "}
+          <WhatToAdd exports={exports} />
+        </p>
         <AddFiles onAdd={onAdd} reading={reading} notice={notice} />
       </div>
     </Card>
+  );
+}
+
+/**
+ * Which kind of export would add the most: the extended history if there's
+ * none, or else account data for what's been played since it ends, unless
+ * there's some already.
+ */
+function WhatToAdd({ exports }: { exports: Export[] }) {
+  const extended = exports.filter((ex) => ex.extended);
+  if (extended.length === 0) {
+    return (
+      <>
+        Account data only goes back about a year. For everything since you
+        joined Spotify, request your <strong>Extended streaming history</strong>{" "}
+        on Spotify's{" "}
+        <a href="https://www.spotify.com/account/privacy/">Privacy settings</a>{" "}
+        page. It can take up to 30 days to arrive.
+      </>
+    );
+  }
+  const end = extended.reduce((a, b) => (b.to > a.to ? b : a)).to;
+  if (exports.some((ex) => ex.to > end)) return null;
+  return (
+    <>
+      Your extended history ends on {formatDay(toLocal(end).day)}. For what
+      you've played since, request your <strong>Account data</strong> on
+      Spotify's{" "}
+      <a href="https://www.spotify.com/account/privacy/">Privacy settings</a>{" "}
+      page. It takes up to 5 days.
+    </>
   );
 }
 
@@ -78,15 +117,17 @@ function ExportFiles({
   onRemove,
 }: {
   ex: Export;
-  onRemove(number: number): void;
+  onRemove(file: string): void;
 }) {
   const files = [
-    ...ex.files.map(({ number, from, to, streams }) => ({
-      number,
+    ...ex.files.map(({ name, from, to, streams }) => ({
+      name,
       detail: `${formatEndTimes(from, to)} · ${countOf(streams, "stream")}`,
     })),
-    ...ex.missingFiles.map((number) => ({ number, detail: null })),
-  ].sort((a, b) => a.number - b.number);
+    ...ex.missingFiles.map((name) => ({ name, detail: null })),
+  ].sort((a, b) =>
+    compareHistoryFiles(historyFile(a.name)!, historyFile(b.name)!),
+  );
   const missing = ex.missingFiles.length;
   return (
     <details className="export-files" open={missing > 0}>
@@ -95,16 +136,16 @@ function ExportFiles({
         {missing > 0 && `, ${missing} missing`}
       </summary>
       <ul>
-        {files.map(({ number, detail }) => (
-          <li key={number}>
-            <span>StreamingHistory_music_{number}.json</span>
+        {files.map(({ name, detail }) => (
+          <li key={name}>
+            <span>{name}</span>
             {detail ?? <span className="missing">Missing</span>}
             {detail !== null && (
               <button
                 type="button"
                 className="file-remove"
-                aria-label={`Remove StreamingHistory_music_${number}.json from ${ex.name}`}
-                onClick={() => onRemove(number)}
+                aria-label={`Remove ${name} from ${ex.name}`}
+                onClick={() => onRemove(name)}
               >
                 Remove
               </button>

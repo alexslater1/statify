@@ -14,7 +14,7 @@ import { countsDisagree, type Overlap } from "./spotify/merge.ts";
 
 /** Where two exports overlap, and which is used. */
 export function overlapNote(o: Overlap): string {
-  return `${formatEndTimes(o.from, o.to)} is in two exports, with ${streamsIn(o)}. The newer one is used there.`;
+  return `${formatEndTimes(o.from, o.to)} is in two exports, with ${streamsIn(o)}. ${whichUsed(o)} there.`;
 }
 
 /**
@@ -41,16 +41,25 @@ function gapProblem({ from, to }: Range): string {
 }
 
 function missingProblem(ex: Export): string {
-  const files = ex.missingFiles.map((n) => `StreamingHistory_music_${n}.json`);
-  return `${ex.name} is missing ${formatList(files)}.`;
+  return `${ex.name} is missing ${formatList(ex.missingFiles)}.`;
 }
 
 function disagreeProblem(o: Overlap): string {
-  return `Two exports disagree about ${formatEndTimes(o.from, o.to)}, with ${streamsIn(o)}, so one may be incomplete. The newer one is used.`;
+  return `Two exports disagree about ${formatEndTimes(o.from, o.to)}, with ${streamsIn(o)}, so one may be incomplete. ${whichUsed(o)}.`;
 }
 
-function streamsIn({ olderCount, newerCount }: Overlap): string {
-  return olderCount === newerCount
-    ? `${countOf(olderCount, "stream")} in each`
-    : `${countOf(olderCount, "stream")} in the older and ${formatNumber(newerCount)} in the newer`;
+function streamsIn({ usedCount, unusedCount, reason }: Overlap): string {
+  if (usedCount === unusedCount)
+    return `${countOf(usedCount, "stream")} in each`;
+  const [unused, used] =
+    reason === "extended"
+      ? ["account data", "extended history"]
+      : ["older", "newer"];
+  return `${countOf(unusedCount, "stream")} in the ${unused} and ${formatNumber(usedCount)} in the ${used}`;
+}
+
+function whichUsed({ reason }: Overlap): string {
+  return reason === "extended"
+    ? "The extended history is used"
+    : "The newer one is used";
 }

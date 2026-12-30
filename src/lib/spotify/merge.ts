@@ -3,19 +3,27 @@ import type { StreamRecord } from "./files.ts";
 
 /** A stretch two exports both cover, and how many streams each has in it. */
 export interface Overlap extends Range {
-  older: string;
-  newer: string;
-  olderCount: number;
-  newerCount: number;
+  used: string; // the export whose streams are used there
+  unused: string;
+  usedCount: number;
+  unusedCount: number;
+  /**
+   * Why `used` won: it's extended streaming history and `unused` isn't, or
+   * else it runs later.
+   */
+  reason: "extended" | "newer";
 }
 
 /**
  * Combines exports into one list of streams.
  *
- * Each export covers roughly the year before it was requested, so consecutive
- * ones overlap, and Spotify renames tracks between exports, so dropping exact
- * duplicates would still double-count. Instead, wherever exports overlap, the
- * one that runs latest wins, and older ones only fill in what it doesn't cover.
+ * Each account data export covers roughly the year before it was requested,
+ * so consecutive ones overlap, and Spotify renames tracks between exports, so
+ * dropping exact duplicates would still double-count. Instead, wherever
+ * exports overlap, one wins, and the others only fill in what it doesn't
+ * cover. Extended streaming history wins over account data, since it also has
+ * music videos and comes from the same full record, and otherwise the export
+ * that runs latest wins.
  */
 export function mergeExports(exports: Export[]): {
   records: StreamRecord[];
@@ -24,20 +32,26 @@ export function mergeExports(exports: Export[]): {
   const records: StreamRecord[] = [];
   const overlaps: Overlap[] = [];
   const used: Export[] = [];
-  // Newest first. The sort is stable, so exports that end at the same time
-  // keep their folder order.
-  for (const ex of [...exports].sort((a, b) => compare(b.to, a.to))) {
-    for (const newer of used) {
-      const from = ex.from > newer.from ? ex.from : newer.from;
-      const to = ex.to < newer.to ? ex.to : newer.to;
-      if (from > to) continue;
+  // The sort is stable, so exports that tie keep their folder order
+  const order = [...exports].sort(
+    (a, b) => Number(b.extended) - Number(a.extended) || compare(b.to, a.to),
+  );
+  for (const ex of order) {
+    for (const [i, winner] of used.entries()) {
+      const from = ex.from > winner.from ? ex.from : winner.from;
+      const to = ex.to < winner.to ? ex.to : winner.to;
+      // Leave out stretches an export ahead of both already covers
+      if (from > to || used.slice(0, i).some((u) => coversAll(u, from, to))) {
+        continue;
+      }
       overlaps.push({
-        older: ex.name,
-        newer: newer.name,
+        used: winner.name,
+        unused: ex.name,
         from,
         to,
-        olderCount: countBetween(ex.records, from, to),
-        newerCount: countBetween(newer.records, from, to),
+        usedCount: countBetween(winner.records, from, to),
+        unusedCount: countBetween(ex.records, from, to),
+        reason: winner.extended && !ex.extended ? "extended" : "newer",
       });
     }
     for (const r of ex.records) {
@@ -52,10 +66,10 @@ export function mergeExports(exports: Export[]): {
  * Whether two exports disagree about an overlap by more than 10 streams or 2%,
  * which suggests one of them is incomplete.
  */
-export function countsDisagree({ olderCount, newerCount }: Overlap): boolean {
+export function countsDisagree({ usedCount, unusedCount }: Overlap): boolean {
   return (
-    Math.abs(olderCount - newerCount) >
-    Math.max(10, 0.02 * Math.max(olderCount, newerCount))
+    Math.abs(usedCount - unusedCount) >
+    Math.max(10, 0.02 * Math.max(usedCount, unusedCount))
   );
 }
 
@@ -79,6 +93,10 @@ export function findGaps(exports: Export[]): Range[] {
 
 function covers(ex: Export, endTime: string): boolean {
   return ex.spans.some((s) => s.from <= endTime && endTime <= s.to);
+}
+
+function coversAll(ex: Export, from: string, to: string): boolean {
+  return ex.spans.some((s) => s.from <= from && to <= s.to);
 }
 
 function countBetween(records: StreamRecord[], from: string, to: string) {

@@ -1,11 +1,11 @@
 import { toLocal } from "./dates.ts";
 import { formatMonth } from "./format.ts";
 import { loadExports, type Export, type InputFile } from "./spotify/exports.ts";
-import { historyFileNumber, splitPath } from "./spotify/files.ts";
+import { historyFile, splitPath } from "./spotify/files.ts";
 
 /**
- * An export as kept in the browser: its StreamingHistory_music_N.json files,
- * in a folder named after it, so loadExports opens it under the same name.
+ * An export as kept in the browser: its streaming history files, in a folder
+ * named after it, so loadExports opens it under the same name.
  */
 export interface SavedExport {
   name: string;
@@ -21,8 +21,8 @@ export interface Added {
 
 /**
  * The exports in `files` that aren't in `current` yet. Each is named after
- * its folder, or if it wasn't in one, the month it ends ("Nov 2025 export"),
- * which is about when it was requested. " (2)" and so on is added if the name
+ * its folder, or if it wasn't in one, the month it ends ("Nov 2025 export" or
+ * "Nov 2025 extended history"), which is about when it was requested. " (2)" and so on is added if the name
  * is taken. Throws if a history file is malformed, so nothing is added from a
  * broken export.
  */
@@ -35,8 +35,10 @@ export function addExports(current: Export[], files: InputFile[]): Added {
       added.duplicates++;
       continue;
     }
+    const month = formatMonth(toLocal(found.to).day.slice(0, 7));
     const name = unusedName(
-      found.name || `${formatMonth(toLocal(found.to).day.slice(0, 7))} export`,
+      found.name ||
+        `${month} ${found.extended ? "extended history" : "export"}`,
       names,
     );
     const ex = { ...found, name };
@@ -47,7 +49,8 @@ export function addExports(current: Export[], files: InputFile[]): Added {
       name,
       files: files.flatMap(({ path, text }) => {
         const { folder, fileName } = splitPath(path);
-        return folder === found.name && historyFileNumber(fileName) !== null
+        return folder === found.name &&
+          historyFile(fileName)?.extended === found.extended
           ? [{ path: `${name}/${fileName}`, text }]
           : [];
       }),
@@ -78,15 +81,15 @@ export function openSaved(saved: SavedExport[]): {
   return { exports, broken };
 }
 
-/** `saved` without its file `number`. */
+/** `saved` without its file `fileName`. */
 export function withoutSavedFile(
   saved: SavedExport,
-  number: number,
+  fileName: string,
 ): SavedExport {
   return {
     ...saved,
     files: saved.files.filter(
-      ({ path }) => historyFileNumber(splitPath(path).fileName) !== number,
+      ({ path }) => splitPath(path).fileName !== fileName,
     ),
   };
 }

@@ -29,10 +29,10 @@ export interface Exports {
   add(picked: PickedFile[]): void;
   remove(name: string): void;
   /**
-   * Removes one StreamingHistory_music_N.json file from an export, and the
-   * export with its last file.
+   * Removes one streaming history file from an export, and the export with
+   * its last file.
    */
-  removeFile(name: string, number: number): void;
+  removeFile(name: string, fileName: string): void;
 }
 
 /**
@@ -95,7 +95,7 @@ export function useExports(): Exports {
                 }
               : {
                   error: true,
-                  text: `There's no Spotify streaming history in ${what}. Statify reads the StreamingHistory_music files in Spotify's Account data export.`,
+                  text: `There's no Spotify streaming history in ${what}. Statify reads the music streaming history in Spotify's Account data and Extended streaming history exports.`,
                 },
           );
           return;
@@ -145,16 +145,15 @@ export function useExports(): Exports {
   );
 
   const removeFile = useCallback(
-    (name: string, number: number) => {
+    (name: string, file: string) => {
       const ex = current.current.find((e) => e.name === name);
       if (!ex) return;
-      const rest = withoutFile(ex, number);
+      const rest = withoutFile(ex, file);
       show(
         rest
           ? current.current.map((e) => (e === ex ? rest : e))
           : current.current.filter((e) => e !== ex),
       );
-      const file = `StreamingHistory_music_${number}.json`;
       setNotice({
         error: false,
         text: rest
@@ -162,7 +161,7 @@ export function useExports(): Exports {
           : `Removed ${file}, the last file in ${name}, so the export is gone too.`,
       });
       // Without its last file, the whole export goes
-      (rest ? forgetFile(name, number) : forgetExports([name])).catch(() =>
+      (rest ? forgetFile(name, file) : forgetExports([name])).catch(() =>
         setNotice({
           error: true,
           text: `Removed ${file} from ${name}, but couldn't delete it from this browser's storage, so it'll be back next time.`,

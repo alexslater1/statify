@@ -49,3 +49,80 @@ export function zipOf(files: InputFile[]): Uint8Array {
     Object.fromEntries(files.map(({ path, text }) => [path, strToU8(text)])),
   );
 }
+
+/**
+ * A three-minute stream in extended streaming history, ending at `ts` (UTC,
+ * "YYYY-MM-DDTHH:MM:SSZ"), with every field Spotify includes.
+ */
+export function extendedRow(
+  ts: string,
+  trackName = "Paper Lanterns",
+  artistName = "The Test Pilots",
+  msPlayed = 180_000,
+) {
+  return {
+    ts,
+    platform: "linux",
+    ms_played: msPlayed,
+    conn_country: "GB",
+    ip_addr: "192.0.2.1",
+    master_metadata_track_name: trackName,
+    master_metadata_album_artist_name: artistName,
+    master_metadata_album_album_name: "Night Shift",
+    spotify_track_uri: "spotify:track:0000000000000000000000",
+    episode_name: null,
+    episode_show_name: null,
+    spotify_episode_uri: null,
+    audiobook_title: null,
+    audiobook_uri: null,
+    audiobook_chapter_uri: null,
+    audiobook_chapter_title: null,
+    reason_start: "trackdone",
+    reason_end: "trackdone",
+    shuffle: false,
+    skipped: false,
+    offline: false,
+    offline_timestamp: null,
+    incognito_mode: false,
+  };
+}
+
+/** A podcast episode in extended streaming history, ending at `ts`. */
+export function podcastRow(ts: string) {
+  return {
+    ...extendedRow(ts),
+    master_metadata_track_name: null,
+    master_metadata_album_artist_name: null,
+    master_metadata_album_album_name: null,
+    spotify_track_uri: null,
+    episode_name: "Episode One",
+    episode_show_name: "The Test Show",
+    spotify_episode_uri: "spotify:episode:0000000000000000000000",
+  };
+}
+
+/** Extended rows at noon UTC each day from `first` to `last`. */
+export function dailyExtended(
+  first: string,
+  last: string,
+  trackName?: string,
+): ReturnType<typeof extendedRow>[] {
+  return daily(first, last).map(({ endTime }) =>
+    extendedRow(`${endTime.replace(" ", "T")}:30Z`, trackName),
+  );
+}
+
+/**
+ * Streaming_History_`name`.json in `folder`, where `name` is like
+ * "Audio_2025" or "Video_2025_1".
+ */
+export function extendedFile(
+  folder: string,
+  name: string,
+  rows: object[],
+): InputFile {
+  return {
+    path: `${folder}/Streaming_History_${name}.json`,
+    text: JSON.stringify(rows),
+  };
+}

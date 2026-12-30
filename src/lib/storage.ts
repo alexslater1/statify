@@ -24,12 +24,12 @@ export function forgetExports(names: string[]): Promise<void> {
 }
 
 /** Forgets one of an export's files, or the export if it was the last. */
-export function forgetFile(name: string, number: number): Promise<void> {
+export function forgetFile(name: string, fileName: string): Promise<void> {
   return inStore("readwrite", (store) => {
     const request = store.get(name);
     request.onsuccess = () => {
       if (!request.result) return;
-      const rest = withoutSavedFile(request.result as SavedExport, number);
+      const rest = withoutSavedFile(request.result as SavedExport, fileName);
       if (rest.files.length > 0) store.put(rest);
       else store.delete(name);
     };

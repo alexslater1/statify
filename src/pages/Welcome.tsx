@@ -22,31 +22,37 @@ export function Welcome({ onAdd, reading, notice }: WelcomeProps) {
         </svg>
         <h2 id="drop-zone-title">Drop your Spotify data here</h2>
         <p>
-          The .zip Spotify sends you, the folder it unzips to, or the
-          StreamingHistory_music files inside. Add several exports to go back
-          further than a year.
+          The .zip Spotify sends you, the folder it unzips to, or the streaming
+          history files inside. Account data and Extended streaming history both
+          work, and you can add as many exports as you have.
         </p>
         <AddFiles onAdd={onAdd} reading={reading} notice={notice} />
       </section>
       <div className="welcome-cards">
         <Card title="Get your data">
-          <ol>
-            <li>
-              On Spotify's{" "}
-              <a href="https://www.spotify.com/account/privacy/">
-                Privacy settings
-              </a>{" "}
-              page, request your <strong>Account data</strong>.
-            </li>
-            <li>
-              Spotify emails you a download link when it's ready, usually within
-              a few days.
-            </li>
-            <li>Download the .zip and drop it here. No need to unzip it.</li>
-          </ol>
           <p>
-            Each export only covers about the last year, so keep old ones and
-            add them too. They're merged into one history.
+            On Spotify's{" "}
+            <a href="https://www.spotify.com/account/privacy/">
+              Privacy settings
+            </a>{" "}
+            page, request one or both of these:
+          </p>
+          <ul>
+            <li>
+              <strong>Extended streaming history</strong> has everything you've
+              played since you joined Spotify, including music videos. It's the
+              fullest picture, but can take up to 30 days to arrive.
+            </li>
+            <li>
+              <strong>Account data</strong> only covers about the last year, but
+              takes up to 5 days, so it's a quicker start. Add any older ones
+              you've kept to go back further.
+            </li>
+          </ul>
+          <p>
+            Spotify emails you a download link. Drop the .zip here, with no need
+            to unzip it. If you add both, the extended history is used where
+            they overlap, and account data fills in anything newer.
           </p>
         </Card>
         <Card title="Your data stays here">
@@ -56,8 +62,10 @@ export function Welcome({ onAdd, reading, notice }: WelcomeProps) {
             still here next time.
           </p>
           <p>
-            Only the streaming history is read, not the rest of the export, like
-            payment details or searches. You can remove it at any time.
+            Only the music streaming history is read, not the rest of the
+            export, like payment details or searches, and only what you played
+            and when is kept, not details like IP addresses. You can remove it
+            at any time.
           </p>
         </Card>
       </div>

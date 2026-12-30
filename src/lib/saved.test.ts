@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { daily, historyFile, stream } from "../test/fixtures.ts";
+import {
+  daily,
+  dailyExtended,
+  extendedFile,
+  historyFile,
+  stream,
+} from "../test/fixtures.ts";
 import { addExports, openSaved, withoutSavedFile } from "./saved.ts";
 import { loadExports } from "./spotify/exports.ts";
 
@@ -23,6 +29,46 @@ describe("addExports", () => {
     }));
     const { exports } = addExports([], files);
     expect(exports.map((ex) => ex.name)).toEqual(["Nov 2025 export"]);
+  });
+
+  it("names extended history that wasn't in a folder as such", () => {
+    const { exports } = addExports(
+      [],
+      [
+        ...older.map((f) => ({ ...f, path: f.path.replace("2025-11/", "") })),
+        {
+          ...extendedFile(
+            "x",
+            "Audio_2025",
+            dailyExtended("2025-01-01", "2025-11-30"),
+          ),
+          path: "Streaming_History_Audio_2025.json",
+        },
+      ],
+    );
+    expect(exports.map((ex) => ex.name)).toEqual([
+      "Nov 2025 export",
+      "Nov 2025 extended history",
+    ]);
+  });
+
+  it("keeps each kind's files with its own export", () => {
+    const audio = extendedFile(
+      "2025-11",
+      "Audio_2025",
+      dailyExtended("2025-01-01", "2025-01-31"),
+    );
+    const { saved } = addExports([], [...older, audio]);
+    expect(saved).toEqual([
+      { name: "2025-11", files: older },
+      {
+        name: "2025-11 (2)",
+        files: [
+          { ...audio, path: audio.path.replace("2025-11", "2025-11 (2)") },
+        ],
+      },
+    ]);
+    expect(openSaved(saved).broken).toEqual([]);
   });
 
   it("takes that month in local time", () => {
@@ -164,10 +210,12 @@ describe("withoutSavedFile", () => {
       historyFile("export", n, daily("2025-01-01", "2025-01-01")),
     );
     const saved = { name: "export", files };
-    expect(withoutSavedFile(saved, 1)).toEqual({
+    expect(withoutSavedFile(saved, "StreamingHistory_music_1.json")).toEqual({
       name: "export",
       files: [files[0], files[2]],
     });
-    expect(withoutSavedFile(saved, 2)).toEqual(saved);
+    expect(withoutSavedFile(saved, "StreamingHistory_music_2.json")).toEqual(
+      saved,
+    );
   });
 });

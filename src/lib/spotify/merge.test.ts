@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { daily, historyFile } from "../../test/fixtures.ts";
+import {
+  daily,
+  dailyExtended,
+  extendedFile,
+  historyFile,
+} from "../../test/fixtures.ts";
 import { loadExports } from "./exports.ts";
 import {
   countsDisagree,
@@ -28,12 +33,13 @@ describe("mergeExports", () => {
     expect(records).toHaveLength(31); // one a day, no doubles
     expect(overlaps).toEqual([
       {
-        older: "older",
-        newer: "newer",
+        used: "newer",
+        unused: "older",
         from: "2025-01-11 12:00",
         to: "2025-01-20 12:00",
-        olderCount: 10,
-        newerCount: 10,
+        usedCount: 10,
+        unusedCount: 10,
+        reason: "newer",
       },
     ]);
   });
@@ -73,7 +79,7 @@ describe("mergeExports", () => {
       historyFile("b", 0, daily("2024-12-01", "2025-01-15")),
     ]);
     expect(mergeExports(exports).overlaps).toMatchObject([
-      { older: "b", newer: "a" },
+      { used: "a", unused: "b" },
     ]);
   });
 
@@ -87,10 +93,10 @@ describe("mergeExports", () => {
     expect(records).toEqual(streams);
     expect(overlaps).toMatchObject([
       {
-        older: "2026-09 copy",
-        newer: "2026-09",
-        olderCount: 31,
-        newerCount: 31,
+        used: "2026-09",
+        unused: "2026-09 copy",
+        usedCount: 31,
+        unusedCount: 31,
       },
     ]);
   });
@@ -110,16 +116,86 @@ describe("mergeExports", () => {
     expect(onDay("2025-01-21")).toEqual(["Paper Lanterns"]);
     expect(findGaps(exports)).toEqual([]);
   });
+
+  it("uses extended history over account data, even newer account data", () => {
+    const exports = loadExports([
+      historyFile("account", 0, daily("2025-01-11", "2025-02-10", "Account")),
+      extendedFile(
+        "extended",
+        "Audio_2025",
+        dailyExtended("2025-01-01", "2025-01-31"),
+      ),
+    ]);
+    const { records, overlaps } = mergeExports(exports);
+    const tracks = (from: string, to: string) =>
+      new Set(
+        records
+          .filter((r) => from <= r.endTime && r.endTime <= to)
+          .map((r) => r.trackName),
+      );
+    expect(records).toHaveLength(41);
+    expect(tracks("2025-01-01", "2025-02-01")).toEqual(
+      new Set(["Paper Lanterns"]),
+    );
+    expect(tracks("2025-02-01", "2025-02-11")).toEqual(new Set(["Account"]));
+    expect(overlaps).toEqual([
+      {
+        used: "extended",
+        unused: "account",
+        from: "2025-01-11 12:00",
+        to: "2025-01-31 12:00",
+        usedCount: 21,
+        unusedCount: 21,
+        reason: "extended",
+      },
+    ]);
+  });
+
+  it("leaves out overlaps an export ahead of both covers", () => {
+    const exports = loadExports([
+      historyFile("2025-11", 0, daily("2024-11-06", "2025-11-07")),
+      historyFile("2026-09", 0, daily("2025-09-18", "2026-09-18")),
+      extendedFile(
+        "extended",
+        "Audio_2025",
+        dailyExtended("2024-01-01", "2026-09-27"),
+      ),
+    ]);
+    expect(
+      mergeExports(exports).overlaps.map((o) => [o.used, o.unused]),
+    ).toEqual([
+      ["extended", "2026-09"],
+      ["extended", "2025-11"],
+    ]);
+    // Still listed where the export ahead leaves part of it uncovered
+    const partly = loadExports([
+      historyFile("2025-11", 0, daily("2024-11-06", "2025-11-07")),
+      historyFile("2026-09", 0, daily("2025-09-18", "2026-09-18")),
+      extendedFile(
+        "extended",
+        "Audio_2025",
+        dailyExtended("2024-01-01", "2025-10-01"),
+      ),
+    ]);
+    expect(
+      mergeExports(partly).overlaps.map((o) => [o.used, o.unused]),
+    ).toEqual([
+      ["extended", "2026-09"],
+      ["extended", "2025-11"],
+      ["2026-09", "2025-11"],
+    ]);
+  });
 });
 
 describe("countsDisagree", () => {
-  const overlap = (olderCount: number, newerCount: number): Overlap => ({
-    older: "older",
-    newer: "newer",
+  const overlap = (unusedCount: number, usedCount: number): Overlap => ({
+    used: "newer",
+    unused: "older",
     from: "2025-01-01 00:00",
     to: "2025-01-31 23:59",
-    olderCount,
-    newerCount,
+    usedCount,
+    unusedCount,
+    reason: "newer",
   });
 
   it("allows a difference of up to 10 streams", () => {

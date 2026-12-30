@@ -43,8 +43,8 @@
   margin-top: 0;
 }
 
-.welcome-cards ol {
-  margin: 0 0 12px;
+.welcome-cards ul {
+  margin: 10px 0 12px;
   padding-left: 20px;
 }
 

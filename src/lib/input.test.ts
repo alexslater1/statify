@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { daily, historyFile, zipOf } from "../test/fixtures.ts";
+import {
+  daily,
+  extendedFile,
+  extendedRow,
+  historyFile,
+  podcastRow,
+  zipOf,
+} from "../test/fixtures.ts";
 import { describePicked, readHistoryFiles, type PickedFile } from "./input.ts";
 
 function picked(path: string, content: string | Uint8Array): PickedFile {
@@ -38,12 +45,26 @@ describe("readHistoryFiles", () => {
     ]);
   });
 
+  it("cuts extended history down to what Statify keeps", async () => {
+    const extended = extendedFile("export", "Audio_2025", [
+      podcastRow("2025-01-01T08:00:00Z"),
+      extendedRow("2025-01-01T09:00:00Z"),
+    ]);
+    const [file] = await readHistoryFiles([
+      picked("data.zip", zipOf([extended])),
+    ]);
+    expect(file.path).toBe(`data.zip/${extended.path}`);
+    expect(file.text).not.toContain("ip_addr");
+    expect(JSON.parse(file.text)).toHaveLength(1);
+  });
+
   it("never reads other files", async () => {
     const files = await readHistoryFiles([
       unreadable("export/Payments.json"),
       unreadable("export/Userdata.json"),
       unreadable("export/StreamingHistory_music_0 (1).json"),
       unreadable("export/ReadMeFirst_AccountData.pdf"),
+      unreadable("export/Streaming_History_Audio_2025 (1).json"),
     ]);
     expect(files).toEqual([]);
   });

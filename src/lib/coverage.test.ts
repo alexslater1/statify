@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { daily, historyFile } from "../test/fixtures.ts";
+import {
+  daily,
+  dailyExtended,
+  extendedFile,
+  historyFile,
+} from "../test/fixtures.ts";
 import { dataProblems, overlapNote } from "./coverage.ts";
 import { loadExports } from "./spotify/exports.ts";
 import { findGaps, mergeExports } from "./spotify/merge.ts";
@@ -23,8 +28,26 @@ describe("overlapNote", () => {
     expect(overlapNote(overlap)).toBe(
       "18 Sep – 7 Nov 2025 is in two exports, with 51 streams in each. The newer one is used there.",
     );
-    expect(overlapNote({ ...overlap, newerCount: 1234 })).toBe(
+    expect(overlapNote({ ...overlap, usedCount: 1234 })).toBe(
       "18 Sep – 7 Nov 2025 is in two exports, with 51 streams in the older and 1,234 in the newer. The newer one is used there.",
+    );
+  });
+
+  it("says when the extended history is used", () => {
+    const exports = loadExports([
+      historyFile("2026-09", 0, daily("2025-09-18", "2026-09-18")),
+      extendedFile(
+        "extended",
+        "Audio_2025",
+        dailyExtended("2025-01-01", "2025-09-30"),
+      ),
+    ]);
+    const [overlap] = mergeExports(exports).overlaps;
+    expect(overlapNote(overlap)).toBe(
+      "18 Sep – 30 Sep 2025 is in two exports, with 13 streams in each. The extended history is used there.",
+    );
+    expect(overlapNote({ ...overlap, unusedCount: 20 })).toBe(
+      "18 Sep – 30 Sep 2025 is in two exports, with 20 streams in the account data and 13 in the extended history. The extended history is used there.",
     );
   });
 });
@@ -65,6 +88,23 @@ describe("dataProblems", () => {
     ).toContain(
       "export is missing StreamingHistory_music_1.json and StreamingHistory_music_2.json.",
     );
+  });
+
+  it("names missing extended history files", () => {
+    expect(
+      problems(
+        extendedFile(
+          "export",
+          "Audio_2025",
+          dailyExtended("2025-01-01", "2025-01-01"),
+        ),
+        extendedFile(
+          "export",
+          "Audio_2025_2",
+          dailyExtended("2025-01-05", "2025-01-05"),
+        ),
+      ),
+    ).toContain("export is missing Streaming_History_Audio_2025_1.json.");
   });
 
   it("gives times in local time", () => {

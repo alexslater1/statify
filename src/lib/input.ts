@@ -1,5 +1,5 @@
 import type { InputFile } from "./spotify/exports.ts";
-import { historyFileNumber, splitPath } from "./spotify/files.ts";
+import { compactHistoryFile, historyFile, splitPath } from "./spotify/files.ts";
 import { historyFilesInZip } from "./spotify/zip.ts";
 
 /** A file the user chose or dropped, with its path inside what they chose. */
@@ -9,8 +9,9 @@ export interface PickedFile {
 }
 
 /**
- * The streaming history files among `picked`, unpacking zips. Other files,
- * like Payments.json, are skipped without being read.
+ * The streaming history files among `picked`, unpacking zips, cut down to what
+ * Statify keeps (see compactHistoryFile). Other files, like Payments.json, are
+ * skipped without being read. Throws if a history file is malformed.
  */
 export async function readHistoryFiles(
   picked: PickedFile[],
@@ -21,11 +22,14 @@ export async function readHistoryFiles(
     if (isZip(fileName)) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       files.push(...historyFilesInZip(path, bytes));
-    } else if (historyFileNumber(fileName) !== null) {
+    } else if (historyFile(fileName) !== null) {
       files.push({ path, text: await file.text() });
     }
   }
-  return files;
+  return files.map(({ path, text }) => ({
+    path,
+    text: compactHistoryFile(path, text),
+  }));
 }
 
 /** What the user chose, for messages: "my_spotify_data.zip" or "3 files". */
@@ -58,7 +62,7 @@ export async function droppedFiles(data: DataTransfer): Promise<PickedFile[]> {
 async function filesIn(entry: FileSystemEntry): Promise<PickedFile[]> {
   const path = entry.fullPath.replace(/^\//, "");
   if (entry.isFile) {
-    if (!isZip(entry.name) && historyFileNumber(entry.name) === null) return [];
+    if (!isZip(entry.name) && historyFile(entry.name) === null) return [];
     const file = await new Promise<File>((resolve, reject) =>
       (entry as FileSystemFileEntry).file(resolve, reject),
     );
