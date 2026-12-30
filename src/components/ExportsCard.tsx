@@ -1,6 +1,7 @@
 import type { Exports } from "./exports.ts";
 import { AddFiles } from "./AddFiles.tsx";
 import { Card } from "./Card.tsx";
+import { PrivacySettingsLink } from "./PrivacySettingsLink.tsx";
 import { overlapNote } from "../lib/coverage.ts";
 import { toLocal } from "../lib/dates.ts";
 import { countOf, formatDay, formatEndTimes } from "../lib/format.ts";
@@ -89,9 +90,8 @@ function WhatToAdd({ exports }: { exports: Export[] }) {
       <>
         Account data only goes back about a year. For everything since you
         joined Spotify, request your <strong>Extended streaming history</strong>{" "}
-        on Spotify's{" "}
-        <a href="https://www.spotify.com/account/privacy/">Privacy settings</a>{" "}
-        page. It can take up to 30 days to arrive.
+        on Spotify's <PrivacySettingsLink /> page. It can take up to 30 days to
+        arrive.
       </>
     );
   }
@@ -101,9 +101,7 @@ function WhatToAdd({ exports }: { exports: Export[] }) {
     <>
       Your extended history ends on {formatDay(toLocal(end).day)}. For what
       you've played since, request your <strong>Account data</strong> on
-      Spotify's{" "}
-      <a href="https://www.spotify.com/account/privacy/">Privacy settings</a>{" "}
-      page. It takes up to 5 days.
+      Spotify's <PrivacySettingsLink /> page. It takes up to 5 days.
     </>
   );
 }

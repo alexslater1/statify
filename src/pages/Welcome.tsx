@@ -1,6 +1,7 @@
 import { AddFiles } from "../components/AddFiles.tsx";
 import { Card } from "../components/Card.tsx";
 import type { Exports } from "../components/exports.ts";
+import { PrivacySettingsLink } from "../components/PrivacySettingsLink.tsx";
 import "../styles/welcome.css";
 
 type WelcomeProps = Pick<Exports, "reading" | "notice"> & {
@@ -31,11 +32,8 @@ export function Welcome({ onAdd, reading, notice }: WelcomeProps) {
       <div className="welcome-cards">
         <Card title="Get your data">
           <p>
-            On Spotify's{" "}
-            <a href="https://www.spotify.com/account/privacy/">
-              Privacy settings
-            </a>{" "}
-            page, request one or both of these:
+            On Spotify's <PrivacySettingsLink /> page, request one or both of
+            these:
           </p>
           <ul>
             <li>
