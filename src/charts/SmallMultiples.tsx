@@ -220,12 +220,17 @@ function Panel({
               y2={y(0)}
             />
             <path className="line" d={`M${points}`} />
+            {values.length === 1 && (
+              <circle className="dot" cx={x(0)} cy={y(values[0])} r={4} />
+            )}
             <text x={MARGIN.left} y={HEIGHT - 4}>
               {firstLabel}
             </text>
-            <text x={width - MARGIN.right} y={HEIGHT - 4} textAnchor="end">
-              {lastLabel}
-            </text>
+            {values.length > 1 && (
+              <text x={width - MARGIN.right} y={HEIGHT - 4} textAnchor="end">
+                {lastLabel}
+              </text>
+            )}
             {shown !== null && (
               <>
                 <line

@@ -1,16 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { buildLibrary } from "../lib/library.ts";
 import { loadExports } from "../lib/spotify/exports.ts";
+import { calendarYear, periodIn } from "../lib/stats/dates.ts";
+import type { Period } from "../lib/stats/period.ts";
 import { daily, historyFile, stream } from "../test/fixtures.ts";
 import { text } from "../test/render.tsx";
 import { Overview } from "./Overview.tsx";
 
-function overview(...files: Parameters<typeof loadExports>[0]) {
+type Files = Parameters<typeof loadExports>[0];
+const overview = (...files: Files) => overviewOf(null, files);
+
+function overviewOf(dates: Period | null, files: Files) {
   const exports = loadExports(files);
+  const library = buildLibrary(exports);
   return text(
     <Overview
       exports={exports}
-      library={buildLibrary(exports)}
+      library={library}
+      dates={dates}
+      period={library.period && periodIn(library.period, dates)}
+      dateFilter="[dates]"
       onAdd={() => {}}
       onRemove={() => {}}
       onRemoveFile={() => {}}
@@ -94,6 +103,38 @@ describe("Overview", () => {
     expect(words).toContain(
       "You listen most on Saturdays around 13:00, and most overall on Sundays.",
     );
+  });
+
+  it("only counts the dates chosen", () => {
+    const files = [
+      historyFile("export", 0, [
+        stream("2024-12-31 10:00", "Night Shift", "Al Placeholder"),
+        stream("2025-01-01 10:00", "Sundial", "Jo Example"),
+        stream("2025-03-01 10:00", "Paper Lanterns"),
+        stream("2026-01-01 10:00", "Night Shift", "Al Placeholder"),
+      ]),
+    ];
+    const words = overviewOf(calendarYear("2025"), files);
+    expect(words).toContain("2 streams from 1 Jan – 31 Dec 2025");
+    expect(words).toContain("Plays 2 Artists 2 Songs 2 Days listened 2 of 365");
+    expect(words).not.toContain("Al Placeholder");
+    expect(overviewOf(null, files)).toContain("Al Placeholder");
+  });
+
+  it("says when nothing was played in the dates chosen", () => {
+    const nothing = "You didn't listen to anything in these dates";
+    const gap = [
+      historyFile("export", 0, [
+        stream("2024-01-01 10:00"),
+        stream("2026-01-01 10:00"),
+      ]),
+    ];
+    for (const year of ["2025", "2019"]) {
+      const words = overviewOf(calendarYear(year), gap);
+      expect(words).toContain(nothing);
+      expect(words).toContain("[dates]"); // to choose others
+      expect(words).not.toContain("Over time");
+    }
   });
 
   it("starts with totals", () => {

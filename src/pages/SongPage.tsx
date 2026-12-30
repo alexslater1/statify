@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { BackLink } from "../components/BackLink.tsx";
 import { Card } from "../components/Card.tsx";
 import { MonthColumns } from "../components/MonthColumns.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 import { StatTiles } from "../components/StatTiles.tsx";
 import { YearTable } from "../components/YearTable.tsx";
 import {
@@ -12,36 +13,58 @@ import {
   formatRank,
 } from "../lib/format.ts";
 import type { History, Song } from "../lib/history.ts";
-import type { Library } from "../lib/library.ts";
 import { artistHref } from "../lib/route.ts";
 import type { Period } from "../lib/stats/period.ts";
 import { songStats } from "../lib/stats/song.ts";
+import type { View } from "./view.ts";
 import "../styles/overview.css";
 
-interface SongPageProps {
-  library: Library;
+interface SongPageProps extends View {
   /** The song, or undefined if it's not in the exports. */
   song: Song | undefined;
 }
 
 /** One song: how much the user has played it, and when. */
 export function SongPage({
-  library: { history, period },
+  library: { history },
+  dates,
+  period,
+  dateFilter,
   song,
 }: SongPageProps) {
   return (
     <>
-      <BackLink />
-      {song && period ? (
-        <Listening history={history} period={period} song={song} />
-      ) : (
+      <BackLink dates={dates} />
+      {song ? (
         <>
-          <h1>Song not found</h1>
-          <p className="lede">It isn't in your exports.</p>
+          <PageHead title={song.title} dateFilter={dateFilter}>
+            by{" "}
+            <a href={artistHref(history.artists[song.artist], dates)}>
+              {history.artists[song.artist].name}
+            </a>
+          </PageHead>
+          {period ? (
+            <Listening
+              // Other dates start each list from the top again
+              key={`${period.first} ${period.last}`}
+              history={history}
+              period={period}
+
+              song={song}
+            />
+          ) : (
+            <NotPlayed />
+          )}
         </>
+      ) : (
+        <PageHead title="Song not found">It isn't in your exports.</PageHead>
       )}
     </>
   );
+}
+
+function NotPlayed() {
+  return <p className="lede">You didn't play it in these dates.</p>;
 }
 
 function Listening({
@@ -57,13 +80,9 @@ function Listening({
     () => songStats(history, period, song.id),
     [history, period, song],
   );
-  const artist = history.artists[song.artist];
+  if (stats.ms === 0) return <NotPlayed />;
   return (
     <>
-      <h1>{song.title}</h1>
-      <p className="lede">
-        by <a href={artistHref(artist)}>{artist.name}</a>
-      </p>
       <StatTiles
         stats={[
           { label: "Plays", value: formatNumber(stats.plays) },
@@ -89,7 +108,7 @@ function Listening({
         title="Plays per month"
         sub={
           stats.months.some((m) => m.partial)
-            ? "Faded columns are months your data only partly covers."
+            ? "Faded columns are months that are only partly covered."
             : undefined
         }
       >
@@ -107,16 +126,19 @@ function Listening({
           })}
         />
       </Card>
-      <Card title="Year by year" sub="Ranked by plays among all your songs.">
-        <YearTable
-          headings={["Rank", "Plays", "Time"]}
-          rows={stats.years.map(({ year, rank, plays, ms }) => ({
-            year,
-            cells: [formatRank(rank), formatNumber(plays), formatHours(ms)],
-          }))}
-          period={period}
-        />
-      </Card>
+      {/* For one year, the totals say it all */}
+      {stats.years.length > 1 && (
+        <Card title="Year by year" sub="Ranked by plays among all your songs.">
+          <YearTable
+            headings={["Rank", "Plays", "Time"]}
+            rows={stats.years.map(({ year, rank, plays, ms }) => ({
+              year,
+              cells: [formatRank(rank), formatNumber(plays), formatHours(ms)],
+            }))}
+            period={period}
+          />
+        </Card>
+      )}
     </>
   );
 }

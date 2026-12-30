@@ -18,7 +18,7 @@ interface MonthColumnsProps<M extends Bucket> {
   label: string;
 }
 
-/** A column for each month, faded where the data only partly covers it. */
+/** A column for each month, faded where it's only partly in the dates or data. */
 export function MonthColumns<M extends Bucket>({
   months,
   period,
@@ -49,7 +49,7 @@ export function MonthColumns<M extends Bucket>({
                 lines: [
                   formatMonth(m.key),
                   ...lines,
-                  ...(m.partial ? ["Your data only partly covers it"] : []),
+                  ...(m.partial ? ["Only partly covered"] : []),
                 ],
               },
         };

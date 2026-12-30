@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { pagePath } from "../lib/route.ts";
 import { rememberScroll, savedPageScroll } from "./scroll.ts";
 
 const SETTLE_MS = 500;
@@ -18,6 +19,8 @@ export function useHash(): string {
     () => window.location.hash,
     () => "",
   );
+
+  const path = pagePath(hash); // other dates are still the same page
 
   // The browser would restore the scroll before the page is drawn
   useEffect(() => {
@@ -46,7 +49,7 @@ export function useHash(): string {
       observer.disconnect();
       clearTimeout(settled);
     };
-  }, [hash]);
+  }, [path]);
 
   return hash;
 }

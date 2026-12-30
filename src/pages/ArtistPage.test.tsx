@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildLibrary } from "../lib/library.ts";
 import { loadExports } from "../lib/spotify/exports.ts";
+import { calendarYear, periodIn } from "../lib/stats/dates.ts";
+import type { Period } from "../lib/stats/period.ts";
 import { historyFile, stream } from "../test/fixtures.ts";
 import { text } from "../test/render.tsx";
 import { ArtistPage } from "./ArtistPage.tsx";
@@ -15,10 +17,13 @@ const library = buildLibrary(
     ]),
   ]),
 );
-const page = (name: string) =>
+const page = (name: string, dates: Period | null = null) =>
   text(
     <ArtistPage
       library={library}
+      dates={dates}
+      period={periodIn(library.period!, dates)}
+      dateFilter="[dates]"
       artist={library.history.artists.find((a) => a.name === name)}
     />,
   );
@@ -26,7 +31,7 @@ const page = (name: string) =>
 describe("ArtistPage", () => {
   it("sums up the artist", () => {
     expect(page("The Test Pilots")).toContain(
-      "The Test Pilots Time listened 0.1 h Plays 2 Rank #1 of your artists, by time Share 65.5% of your listening Months at #1 1 of 2",
+      "The Test Pilots [dates] Time listened 0.1 h Plays 2 Rank #1 of your artists, by time Share 65.5% of your listening Months at #1 1 of 2",
     );
   });
 
@@ -50,5 +55,17 @@ describe("ArtistPage", () => {
 
   it("says when the artist isn't in the exports", () => {
     expect(page("Nobody")).toContain("Artist not found");
+  });
+
+  it("only counts the dates chosen", () => {
+    const words = page("Jo Example", calendarYear("2025"));
+    expect(words).toContain("Plays 1 Rank #1 of your artists");
+    expect(words).toContain("Months at #1 1 of 1");
+    expect(words).not.toContain("Year by year"); // there's only one
+    for (const year of ["2025", "2019"]) {
+      expect(page("The Test Pilots", calendarYear(year))).toContain(
+        "[dates] You didn't play them in these dates.",
+      );
+    }
   });
 });

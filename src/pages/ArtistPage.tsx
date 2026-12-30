@@ -4,6 +4,7 @@ import { BARS_SHOWN, RankedBars } from "../charts/RankedBars.tsx";
 import { BackLink } from "../components/BackLink.tsx";
 import { Card } from "../components/Card.tsx";
 import { MonthColumns } from "../components/MonthColumns.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 import { StatTiles } from "../components/StatTiles.tsx";
 import { YearTable } from "../components/YearTable.tsx";
 import {
@@ -14,56 +15,77 @@ import {
   formatRank,
 } from "../lib/format.ts";
 import type { Artist, History } from "../lib/history.ts";
-import type { Library } from "../lib/library.ts";
 import { songHref } from "../lib/route.ts";
 import { artistStats } from "../lib/stats/artist.ts";
 import type { Period } from "../lib/stats/period.ts";
+import type { View } from "./view.ts";
 import "../styles/overview.css";
 
 const HOUR = 3_600_000;
 
-interface ArtistPageProps {
-  library: Library;
+interface ArtistPageProps extends View {
   /** The artist, or undefined if they're not in the exports. */
   artist: Artist | undefined;
 }
 
 /** One artist: how much the user has listened to them, and when. */
 export function ArtistPage({
-  library: { history, period },
+  library: { history },
+  dates,
+  period,
+  dateFilter,
   artist,
 }: ArtistPageProps) {
   return (
     <>
-      <BackLink />
-      {artist && period ? (
-        <Listening history={history} period={period} artist={artist} />
-      ) : (
+      <BackLink dates={dates} />
+      {artist ? (
         <>
-          <h1>Artist not found</h1>
-          <p className="lede">There's nothing by them in your exports.</p>
+          <PageHead title={artist.name} dateFilter={dateFilter} />
+          {period ? (
+            <Listening
+              // Other dates start each list from the top again
+              key={`${period.first} ${period.last}`}
+              history={history}
+              period={period}
+              dates={dates}
+              artist={artist}
+            />
+          ) : (
+            <NotPlayed />
+          )}
         </>
+      ) : (
+        <PageHead title="Artist not found">
+          There's nothing by them in your exports.
+        </PageHead>
       )}
     </>
   );
 }
 
+function NotPlayed() {
+  return <p className="lede">You didn't play them in these dates.</p>;
+}
+
 function Listening({
   history,
   period,
+  dates,
   artist,
 }: {
   history: History;
   period: Period;
+  dates: Period | null;
   artist: Artist;
 }) {
   const stats = useMemo(
     () => artistStats(history, period, artist.id),
     [history, period, artist],
   );
+  if (stats.ms === 0) return <NotPlayed />;
   return (
     <>
-      <h1>{artist.name}</h1>
       <StatTiles
         stats={[
           { label: "Time listened", value: formatHours(stats.ms) },
@@ -90,7 +112,7 @@ function Listening({
         title="Hours per month"
         sub={
           stats.months.some((m) => m.partial)
-            ? "Faded columns are months your data only partly covers."
+            ? "Faded columns are months that are only partly covered."
             : undefined
         }
       >
@@ -114,17 +136,24 @@ function Listening({
           })}
         />
       </Card>
-      <div className="card-pair">
-        <Card title="Year by year" sub="Ranked by time listened.">
-          <YearTable
-            headings={["Rank", "Time", "Share of listening"]}
-            rows={stats.years.map(({ year, rank, ms, share }) => ({
-              year,
-              cells: [formatRank(rank), formatHours(ms), formatPercent(share)],
-            }))}
-            period={period}
-          />
-        </Card>
+      {/* For one year, the totals say it all */}
+      <div className={stats.years.length > 1 ? "card-pair" : "card-single"}>
+        {stats.years.length > 1 && (
+          <Card title="Year by year" sub="Ranked by time listened.">
+            <YearTable
+              headings={["Rank", "Time", "Share of listening"]}
+              rows={stats.years.map(({ year, rank, ms, share }) => ({
+                year,
+                cells: [
+                  formatRank(rank),
+                  formatHours(ms),
+                  formatPercent(share),
+                ],
+              }))}
+              period={period}
+            />
+          </Card>
+        )}
         {stats.topSongs.length > 0 && (
           <Card
             title="Top songs"
@@ -140,7 +169,7 @@ function Listening({
               row={(s) => ({
                 key: s.song,
                 name: history.songs[s.song].title,
-                href: songHref(history.songs[s.song], artist),
+                href: songHref(history.songs[s.song], artist, dates),
                 value: s.plays,
                 valueText: formatNumber(s.plays),
                 tip: {

@@ -3,6 +3,7 @@ import { countOf, formatHours } from "../lib/format.ts";
 import type { History } from "../lib/history.ts";
 import { artistHref, songHref } from "../lib/route.ts";
 import { buildSearchIndex, search } from "../lib/search.ts";
+import type { Period } from "../lib/stats/period.ts";
 import "../styles/search.css";
 
 const LIMITS = { artists: 5, songs: 8 };
@@ -16,7 +17,13 @@ interface Result {
 }
 
 /** The box that finds any artist or song and goes to its page. */
-export function Search({ history }: { history: History }) {
+export function Search({
+  history,
+  dates,
+}: {
+  history: History;
+  dates: Period | null;
+}) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -33,13 +40,13 @@ export function Search({ history }: { history: History }) {
   const groups = useMemo(() => {
     const found = index && search(index, query, LIMITS);
     const artists: Result[] = (found?.artists ?? []).map(({ artist, ms }) => ({
-      href: artistHref(artist),
+      href: artistHref(artist, dates),
       name: artist.name,
       note: formatHours(ms),
     }));
     const songs: Result[] = (found?.songs ?? []).map(
       ({ song, artist, plays }) => ({
-        href: songHref(song, artist),
+        href: songHref(song, artist, dates),
         name: song.title,
         by: artist.name,
         note: countOf(plays, "play"),
@@ -49,7 +56,7 @@ export function Search({ history }: { history: History }) {
       { title: "Artists", from: 0, results: artists },
       { title: "Songs", from: artists.length, results: songs },
     ].filter((g) => g.results.length > 0);
-  }, [index, query]);
+  }, [index, query, dates]);
   const count = groups.reduce((sum, g) => sum + g.results.length, 0);
   const shown = open && query.trim() !== "";
   const optionId = (i: number) => `${id}-${i}`;
@@ -134,6 +141,7 @@ export function Search({ history }: { history: History }) {
               <div key={title} role="group" aria-label={title}>
                 <div className="search-group" aria-hidden="true">
                   {title}
+                  {dates && ", by all-time listening"}
                 </div>
                 {results.map((r, n) => (
                   <a

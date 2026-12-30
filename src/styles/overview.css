@@ -16,6 +16,7 @@
 
 .stat-tiles + .card,
 .card-pair + .card,
+.card + .card-single,
 .card + .card-pair {
   margin-top: 16px;
 }

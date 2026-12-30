@@ -1,0 +1,26 @@
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 24px;
+}
+
+/* Wide enough that the dates go underneath before the title is squashed */
+.page-head > div:first-child {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+
+.page-head h1 {
+  overflow-wrap: anywhere;
+}
+
+.page-head .lede {
+  margin: 0;
+}
+
+.page-head + .stat-tiles {
+  margin-top: 0;
+}

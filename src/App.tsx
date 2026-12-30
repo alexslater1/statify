@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { DateFilter } from "./components/DateFilter.tsx";
 import { useExports } from "./components/exports.ts";
 import { FileDrop } from "./components/FileDrop.tsx";
 import { useTooltipControl } from "./components/tooltip.ts";
@@ -6,7 +7,8 @@ import { TooltipProvider } from "./components/TooltipProvider.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { useHash } from "./components/useHash.ts";
 import { buildLibrary } from "./lib/library.ts";
-import { HOME, parseRoute } from "./lib/route.ts";
+import { datesQuery, homeHref, pagePath, parseRoute } from "./lib/route.ts";
+import { periodIn } from "./lib/stats/dates.ts";
 import { ArtistPage } from "./pages/ArtistPage.tsx";
 import { Overview } from "./pages/Overview.tsx";
 import { SongPage } from "./pages/SongPage.tsx";
@@ -27,7 +29,13 @@ function Site() {
     [exports],
   );
   const hash = useHash();
-  const route = parseRoute(hash);
+  const path = pagePath(hash);
+  const route = useMemo(() => parseRoute(hash), [hash]);
+  const { dates } = route;
+  const period = useMemo(
+    () => (library?.period ? periodIn(library.period, dates) : null),
+    [library, dates],
+  );
   const artist =
     route.page === "overview"
       ? undefined
@@ -49,38 +57,54 @@ function Site() {
   // What was clicked is gone on the new page, so its tooltip goes too, and
   // the keyboard and screen readers start from the top
   const main = useRef<HTMLElement>(null);
-  const shown = useRef(hash);
+  const shown = useRef(path);
   const { hide } = useTooltipControl();
   useLayoutEffect(() => {
-    if (shown.current === hash) return;
-    shown.current = hash;
+    if (shown.current === path) return;
+    shown.current = path;
     hide();
     main.current?.focus({ preventScroll: true });
-  }, [hash, hide]);
+  }, [path, hide]);
+
+  const view = library && {
+    library,
+    dates,
+    period,
+    dateFilter: library.period && (
+      <DateFilter
+        whole={library.period}
+        dates={dates}
+        onChange={(next) =>
+          // In place of these dates, so Back goes to the page before
+          window.location.replace(path + datesQuery(next))
+        }
+      />
+    ),
+  };
 
   return (
     <>
-      <TopBar history={library?.history ?? null} />
+      <TopBar history={library?.history ?? null} dates={dates} />
       <FileDrop
         onDrop={(picked) => {
           // The overview says how adding them goes
-          if (route.page !== "overview") window.location.hash = HOME;
+          if (route.page !== "overview") window.location.hash = homeHref(dates);
           add(picked);
         }}
       />
       <main ref={main} tabIndex={-1}>
         {exports === null ? (
           <p className="lede opening">Opening your data…</p>
-        ) : library === null ? (
+        ) : view === null ? (
           <Welcome onAdd={add} reading={reading} notice={notice} />
         ) : route.page === "artist" ? (
-          <ArtistPage key={hash} library={library} artist={artist} />
+          <ArtistPage key={path} {...view} artist={artist} />
         ) : route.page === "song" ? (
-          <SongPage library={library} song={song} />
+          <SongPage key={path} {...view} song={song} />
         ) : (
           <Overview
+            {...view}
             exports={exports}
-            library={library}
             onAdd={add}
             onRemove={remove}
             onRemoveFile={removeFile}

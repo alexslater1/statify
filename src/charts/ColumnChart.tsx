@@ -9,7 +9,7 @@ export interface Column {
   label?: string;
   /** Under the label, like the year. */
   sublabel?: string;
-  /** Faded, for a period the data only partly covers. */
+  /** Faded, for a period that's only partly covered. */
   partial?: boolean;
   tip: TooltipContent;
 }

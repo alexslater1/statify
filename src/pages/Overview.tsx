@@ -11,6 +11,7 @@ import type { Exports } from "../components/exports.ts";
 import { ExportsCard } from "../components/ExportsCard.tsx";
 import { Flag } from "../components/Flag.tsx";
 import { MonthColumns } from "../components/MonthColumns.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 import { StatTiles } from "../components/StatTiles.tsx";
 import { dataProblems } from "../lib/coverage.ts";
 import { addDays, weekday } from "../lib/dates.ts";
@@ -27,30 +28,41 @@ import {
   MONTHS,
   WEEKDAYS,
 } from "../lib/format.ts";
-import type { Artist, History } from "../lib/history.ts";
-import type { Library } from "../lib/library.ts";
+import type { Artist, History, Stream } from "../lib/history.ts";
 import { artistHref, songHref } from "../lib/route.ts";
 import type { Export } from "../lib/spotify/exports.ts";
 import { newArtists } from "../lib/stats/discovery.ts";
-import { months, type Period } from "../lib/stats/period.ts";
+import { months, streamsIn, type Period } from "../lib/stats/period.ts";
 import { artistMonths, series, weekdayHour } from "../lib/stats/series.ts";
 import { topArtists, topSongs } from "../lib/stats/top.ts";
 import { totals } from "../lib/stats/totals.ts";
+import type { View } from "./view.ts";
 import "../styles/overview.css";
 
-type OverviewProps = Pick<Exports, "reading" | "notice"> & {
-  exports: Export[];
-  library: Library;
-  onAdd: Exports["add"];
-  onRemove: Exports["remove"];
-  onRemoveFile: Exports["removeFile"];
-};
+type OverviewProps = View &
+  Pick<Exports, "reading" | "notice"> & {
+    exports: Export[];
+    onAdd: Exports["add"];
+    onRemove: Exports["remove"];
+    onRemoveFile: Exports["removeFile"];
+  };
 
 const HOUR = 3_600_000;
 
 /** What the app shows once there's data: the listening, then the exports. */
-export function Overview({ exports, library, ...data }: OverviewProps) {
-  const { overlaps, gaps, history, period } = library;
+export function Overview({
+  exports,
+  library,
+  dates,
+  period,
+  dateFilter,
+  ...data
+}: OverviewProps) {
+  const { overlaps, gaps, history } = library;
+  const streams = useMemo(
+    () => (period ? streamsIn(history, period) : []),
+    [history, period],
+  );
   // Oldest first, like the files in each
   const inOrder = [...exports].sort(
     (a, b) => compare(a.from, b.from) || compare(a.to, b.to),
@@ -59,30 +71,40 @@ export function Overview({ exports, library, ...data }: OverviewProps) {
 
   return (
     <>
-      <h1>Your listening</h1>
-      <p className="lede">
-        {period
-          ? `${countOf(history.streams.length, "stream")} from ${formatDays(period.first, period.last)}`
-          : "There's no listening in these exports"}
+      <PageHead title="Your listening" dateFilter={dateFilter}>
+        {period && streams.length > 0
+          ? `${countOf(streams.length, "stream")} from ${formatDays(period.first, period.last)}`
+          : library.period
+            ? "You didn't listen to anything in these dates"
+            : "There's no listening in these exports"}
         {exports.length > 1 && `, merged from ${exports.length} exports`}. Times
         are in your timezone, and a play is 30 seconds or more.
-      </p>
+      </PageHead>
       {problems.length > 0 && (
         <Flag
           title={gaps.length > 0 ? "Gaps in your data" : "Check your data"}
           items={problems}
         />
       )}
-      {period && <Listening history={history} period={period} />}
+      {period && streams.length > 0 && (
+        <Listening
+          // Other dates start each list from the top again
+          key={`${period.first} ${period.last}`}
+          history={history}
+          streams={streams}
+          period={period}
+          dates={dates}
+        />
+      )}
       <h2 className="section-title">Your data</h2>
       <ExportsCard exports={inOrder} overlaps={overlaps} {...data} />
     </>
   );
 }
 
-/** Everything the charts show, worked out once. */
-function listeningStats(history: History, period: Period) {
-  const { streams, missingDays } = history;
+/** Everything the charts show, worked out once. `streams` are the period's. */
+function listeningStats(history: History, streams: Stream[], period: Period) {
+  const { missingDays } = history;
   const top = topArtists(streams);
   const trends = artistMonths(
     streams,
@@ -104,11 +126,21 @@ function listeningStats(history: History, period: Period) {
 
 type Stats = ReturnType<typeof listeningStats>;
 
-function Listening({ history, period }: { history: History; period: Period }) {
+function Listening({
+  history,
+  streams,
+  period,
+  dates,
+}: {
+  history: History;
+  streams: Stream[];
+  period: Period;
+  dates: Period | null;
+}) {
   const { missingDays, artists, songs } = history;
   const stats = useMemo(
-    () => listeningStats(history, period),
-    [history, period],
+    () => listeningStats(history, streams, period),
+    [history, streams, period],
   );
   const artistName = (id: number | null) =>
     id === null ? null : artists[id].name;
@@ -161,7 +193,7 @@ function Listening({ history, period }: { history: History; period: Period }) {
             row={(a) => ({
               key: a.artist,
               name: artists[a.artist].name,
-              href: artistHref(artists[a.artist]),
+              href: artistHref(artists[a.artist], dates),
               value: a.ms,
               valueText: formatHours(a.ms),
               tip: {
@@ -189,9 +221,13 @@ function Listening({ history, period }: { history: History; period: Period }) {
             row={(s) => ({
               key: s.song,
               name: songs[s.song].title,
-              href: songHref(songs[s.song], artists[songs[s.song].artist]),
+              href: songHref(
+                songs[s.song],
+                artists[songs[s.song].artist],
+                dates,
+              ),
               by: artists[songs[s.song].artist].name,
-              byHref: artistHref(artists[songs[s.song].artist]),
+              byHref: artistHref(artists[songs[s.song].artist], dates),
               value: s.plays,
               valueText: formatNumber(s.plays),
               tip: {
@@ -213,7 +249,12 @@ function Listening({ history, period }: { history: History; period: Period }) {
           stats.trends.length > PANELS_SHOWN,
         )}
       >
-        <TopArtistMonths stats={stats} period={period} artists={artists} />
+        <TopArtistMonths
+          stats={stats}
+          period={period}
+          dates={dates}
+          artists={artists}
+        />
       </Card>
     </>
   );
@@ -263,7 +304,7 @@ function HoursPerMonth({
       title="Hours per month"
       sub={
         stats.months.some((m) => m.partial)
-          ? "Faded columns are months your data only partly covers."
+          ? "Faded columns are months that are only partly covered."
           : undefined
       }
     >
@@ -431,10 +472,12 @@ function WeekHours({
 function TopArtistMonths({
   stats,
   period,
+  dates,
   artists,
 }: {
   stats: Stats;
   period: Period;
+  dates: Period | null;
   artists: Artist[];
 }) {
   const monthKeys = months(period);
@@ -447,7 +490,7 @@ function TopArtistMonths({
       panel={({ artist, ms, months }) => ({
         key: artist,
         name: artists[artist].name,
-        href: artistHref(artists[artist]),
+        href: artistHref(artists[artist], dates),
         note: `${formatHours(ms)} · peak ${formatHours(Math.max(...months))}`,
         values: months,
         tip: (i) => ({
