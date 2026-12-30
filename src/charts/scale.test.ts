@@ -12,6 +12,15 @@ describe("niceTicks", () => {
   ])("goes past %d in round steps", (max, ticks) => {
     expect(niceTicks(max)).toEqual(ticks);
   });
+
+  it.each([
+    [1, [0, 1]],
+    [3, [0, 1, 2, 3]],
+    [9, [0, 5, 10]], // rather than steps of 2.5
+    [100, [0, 25, 50, 75, 100]],
+  ])("keeps to whole numbers up to %d when asked", (max, ticks) => {
+    expect(niceTicks(max, undefined, true)).toEqual(ticks);
+  });
 });
 
 describe("quantileBins", () => {

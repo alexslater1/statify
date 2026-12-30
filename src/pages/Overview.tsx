@@ -10,6 +10,7 @@ import { Card } from "../components/Card.tsx";
 import type { Exports } from "../components/exports.ts";
 import { ExportsCard } from "../components/ExportsCard.tsx";
 import { Flag } from "../components/Flag.tsx";
+import { StatTiles } from "../components/StatTiles.tsx";
 import { dataProblems } from "../lib/coverage.ts";
 import { addDays, weekday } from "../lib/dates.ts";
 import {
@@ -18,6 +19,7 @@ import {
   formatDays,
   formatDuration,
   formatHours,
+  formatList,
   formatMonth,
   formatNumber,
   formatPercent,
@@ -27,9 +29,16 @@ import {
 import { buildHistory, type History } from "../lib/history.ts";
 import type { Export } from "../lib/spotify/exports.ts";
 import { findGaps, mergeExports } from "../lib/spotify/merge.ts";
+import { newArtists } from "../lib/stats/discovery.ts";
 import { months, wholeHistory, type Period } from "../lib/stats/period.ts";
-import { artistMonths, series, weekdayHour } from "../lib/stats/series.ts";
+import {
+  artistMonths,
+  series,
+  weekdayHour,
+  type Bucket,
+} from "../lib/stats/series.ts";
 import { topArtists, topSongs } from "../lib/stats/top.ts";
+import { totals } from "../lib/stats/totals.ts";
 import "../styles/overview.css";
 
 type OverviewProps = Pick<Exports, "reading" | "notice"> & {
@@ -80,13 +89,15 @@ export function Overview({ exports, ...data }: OverviewProps) {
 }
 
 /** Everything the charts show, worked out once. */
-function listeningStats({ streams, missingDays }: History, period: Period) {
+function listeningStats(history: History, period: Period) {
+  const { streams, missingDays } = history;
   const top = topArtists(streams, 10);
   const trends = top.slice(0, 6);
   return {
-    total: streams.reduce((sum, s) => sum + s.ms, 0),
+    totals: totals(streams, period, missingDays),
     months: series(streams, period, "month", missingDays),
     days: series(streams, period, "day", missingDays),
+    newArtists: newArtists(history, period),
     weekHours: weekdayHour(streams),
     topArtists: top,
     topSongs: topSongs(streams, 10),
@@ -112,6 +123,8 @@ function Listening({ history, period }: { history: History; period: Period }) {
 
   return (
     <>
+      <Totals stats={stats} />
+
       <h2 className="section-title">Over time</h2>
       <HoursPerMonth
         stats={stats}
@@ -125,11 +138,17 @@ function Listening({ history, period }: { history: History; period: Period }) {
         missingDays={missingDays}
         artistName={artistName}
       />
+      <NewArtists
+        stats={stats}
+        period={period}
+        missingDays={missingDays}
+        artistName={artistName}
+      />
 
       <h2 className="section-title">When you listen</h2>
       <WeekHours
         weekHours={stats.weekHours}
-        total={stats.total}
+        total={stats.totals.ms}
         period={period}
         missingDays={missingDays}
       />
@@ -148,7 +167,7 @@ function Listening({ history, period }: { history: History; period: Period }) {
                 lines: [
                   artists[a.artist].name,
                   countOf(a.plays, "play"),
-                  `${formatPercent(a.ms / stats.total)} of your listening`,
+                  `${formatPercent(a.ms / stats.totals.ms)} of your listening`,
                 ],
               },
             }))}
@@ -188,6 +207,34 @@ function Listening({ history, period }: { history: History; period: Period }) {
   );
 }
 
+function Totals({ stats }: { stats: Stats }) {
+  const t = stats.totals;
+  return (
+    <StatTiles
+      stats={[
+        { label: "Time listened", value: formatHours(t.ms) },
+        { label: "Plays", value: formatNumber(t.plays) },
+        { label: "Artists", value: formatNumber(t.artists) },
+        { label: "Songs", value: formatNumber(t.songs) },
+        {
+          label: "Days listened",
+          value: formatNumber(t.activeDays),
+          note:
+            `of ${formatNumber(t.days)}` +
+            (t.missingDays > 0
+              ? `, plus ${formatNumber(t.missingDays)} with no data`
+              : ""),
+        },
+        {
+          label: "Average day",
+          value: formatDuration(t.ms / t.activeDays),
+          note: "when you listened",
+        },
+      ]}
+    />
+  );
+}
+
 function HoursPerMonth({
   stats,
   period,
@@ -201,17 +248,6 @@ function HoursPerMonth({
 }) {
   const partial = stats.months.some((m) => m.partial);
   const missing = new Set(missingDays);
-  // Whether no export covers any of the month's days in the period
-  const noData = (first: string, last: string) => {
-    for (
-      let day = first < period.first ? period.first : first;
-      day <= last && day <= period.last;
-      day = addDays(day, 1)
-    ) {
-      if (!missing.has(day)) return false;
-    }
-    return true;
-  };
   return (
     <Card
       title="Hours per month"
@@ -228,11 +264,9 @@ function HoursPerMonth({
           const top = artistName(m.topArtist);
           return {
             value: m.ms / HOUR,
-            label: MONTHS[Number(m.key.slice(5)) - 1],
-            sublabel:
-              i === 0 || m.key.endsWith("-01") ? m.key.slice(0, 4) : undefined,
+            ...monthLabels(m.key, i),
             partial: m.partial,
-            tip: noData(m.first, m.last)
+            tip: noData(m, period, missing)
               ? {
                   value: "No data",
                   lines: [formatMonth(m.key), "None of your exports cover it"],
@@ -244,6 +278,59 @@ function HoursPerMonth({
                     countOf(m.plays, "play"),
                     ...(top ? [`Top artist: ${top}`] : []),
                     ...(m.partial ? ["Your data only partly covers it"] : []),
+                  ],
+                },
+          };
+        })}
+      />
+    </Card>
+  );
+}
+
+function NewArtists({
+  stats,
+  period,
+  missingDays,
+  artistName,
+}: {
+  stats: Stats;
+  period: Period;
+  missingDays: string[];
+  artistName(id: number | null): string | null;
+}) {
+  const buckets = new Map(stats.months.map((m) => [m.key, m]));
+  const missing = new Set(missingDays);
+  return (
+    <Card
+      title="New artists per month"
+      sub="Artists you played for the first time. That means first in your data, so the first few months run high."
+    >
+      <ColumnChart
+        label="Artists played for the first time each month"
+        format={formatNumber}
+        whole
+        columns={stats.newArtists.map(({ month, artists }, i) => {
+          const bucket = buckets.get(month)!;
+          const finds = artists.slice(0, 3).map((id) => artistName(id)!);
+          return {
+            value: artists.length,
+            ...monthLabels(month, i),
+            partial: bucket.partial,
+            tip: noData(bucket, period, missing)
+              ? {
+                  value: "No data",
+                  lines: [formatMonth(month), "None of your exports cover it"],
+                }
+              : {
+                  value: countOf(artists.length, "new artist"),
+                  lines: [
+                    formatMonth(month),
+                    ...(finds.length > 0
+                      ? [`Most played since: ${formatList(finds)}`]
+                      : []),
+                    ...(bucket.partial
+                      ? ["Your data only partly covers it"]
+                      : []),
                   ],
                 },
           };
@@ -381,6 +468,30 @@ function TopArtistMonths({
       })}
     />
   );
+}
+
+/** A month's name under its column, with the year under the first of each. */
+function monthLabels(month: string, i: number) {
+  return {
+    label: MONTHS[Number(month.slice(5)) - 1],
+    sublabel: i === 0 || month.endsWith("-01") ? month.slice(0, 4) : undefined,
+  };
+}
+
+/** Whether no export covers any of the bucket's days in the period. */
+function noData(
+  { first, last }: Bucket,
+  period: Period,
+  missing: Set<string>,
+): boolean {
+  for (
+    let day = first < period.first ? period.first : first;
+    day <= last && day <= period.last;
+    day = addDays(day, 1)
+  ) {
+    if (!missing.has(day)) return false;
+  }
+  return true;
 }
 
 function compare(a: string, b: string): number {

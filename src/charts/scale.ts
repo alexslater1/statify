@@ -2,14 +2,16 @@
 
 /**
  * Round tick values from 0 to at least `max`, about `count` steps apart, each
- * step 1, 2, 2.5 or 5 times a power of ten.
+ * step 1, 2, 2.5 or 5 times a power of ten. `whole` keeps them to whole
+ * numbers, for counting things.
  */
-export function niceTicks(max: number, count = 4): number[] {
+export function niceTicks(max: number, count = 4, whole = false): number[] {
   const raw = Math.max(max, 1e-9) / count;
   const power = 10 ** Math.floor(Math.log10(raw));
   const n = raw / power;
-  const step =
+  let step =
     (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * power;
+  if (whole) step = step < 1 ? 1 : step === 2.5 ? 5 : step;
   const ticks = [0];
   // Rounded as it goes, so steps like 0.1 don't drift
   while (ticks[ticks.length - 1] < max) {

@@ -23,8 +23,8 @@ describe("newArtists", () => {
       first: "2024-12-01",
       last: "2025-03-31",
     });
-    // December, when the history starts, is left out
     expect(result.map((m) => [m.month, m.artists.map(name)])).toEqual([
+      ["2024-12", ["The Test Pilots"]], // when the history starts
       ["2025-01", ["Jo Example"]],
       ["2025-02", ["Bo Sample", "Al Placeholder"]], // most listened to first
       ["2025-03", []],

@@ -9,8 +9,8 @@ export interface NewArtists {
 
 /**
  * The artists first played in each month of `period`, where "first" means
- * first anywhere in the history. The month the history starts is left out,
- * since everything is new then, and the months after it run high.
+ * first anywhere in the history. Everything is new when the history starts, so
+ * its first few months run high.
  */
 export function newArtists(history: History, period: Period): NewArtists[] {
   const firstPlayed = new Map<number, string>(); // artist → day
@@ -30,13 +30,8 @@ export function newArtists(history: History, period: Period): NewArtists[] {
   const ms = new Map<number, number>();
   for (const s of streamsIn(history, period)) count(ms, s.artist, s.ms);
 
-  const historyStart = history.streams[0].day.slice(0, 7);
-  return months(period)
-    .filter((month) => month !== historyStart)
-    .map((month) => ({
-      month,
-      artists: (byMonth.get(month) ?? []).sort(
-        (a, b) => ms.get(b)! - ms.get(a)!,
-      ),
-    }));
+  return months(period).map((month) => ({
+    month,
+    artists: (byMonth.get(month) ?? []).sort((a, b) => ms.get(b)! - ms.get(a)!),
+  }));
 }

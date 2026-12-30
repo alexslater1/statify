@@ -82,6 +82,29 @@ describe("Overview", () => {
     );
   });
 
+  it("starts with totals", () => {
+    const words = overview(
+      historyFile("export", 0, [
+        stream("2025-01-01 10:00", "Sundial", "Jo Example"),
+        stream("2025-01-01 11:00"),
+        stream("2025-01-04 12:00"),
+        // Too short to count as a play
+        stream("2025-01-04 12:10", "Skipped", "Al Placeholder", 10_000),
+      ]),
+    );
+    expect(words).toContain(
+      "Time listened 0.2 h Plays 3 Artists 2 Songs 2 Days listened 2 of 4 Average day 5 min when you listened",
+    );
+  });
+
+  it("leaves days with no data out of the days listened", () => {
+    const words = overview(
+      historyFile("export", 0, daily("2025-01-01", "2025-01-31")),
+      historyFile("export", 2, daily("2025-03-01", "2025-03-31")),
+    );
+    expect(words).toContain("Days listened 62 of 62, plus 28 with no data");
+  });
+
   it("flags gaps first, and anything else to check", () => {
     const gappy = overview(
       historyFile("export", 0, daily("2025-01-01", "2025-01-31")),

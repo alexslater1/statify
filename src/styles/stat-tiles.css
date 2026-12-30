@@ -1,0 +1,47 @@
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0 0;
+}
+
+.stat-tiles > div {
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.stat-tiles dt {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.stat-tiles dd {
+  margin: 0;
+}
+
+.stat-value {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.stat-note {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+@media (max-width: 1000px) {
+  .stat-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .stat-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}

@@ -19,6 +19,8 @@ interface ColumnChartProps {
   /** For the axis and the tallest column's label, like "120 h". */
   format(value: number): string;
   label: string;
+  /** Whether the values count things, so the axis has no fractions. */
+  whole?: boolean;
   height?: number;
 }
 
@@ -30,6 +32,7 @@ export function ColumnChart({
   columns,
   format,
   label,
+  whole,
   height = 240,
 }: ColumnChartProps) {
   const tip = useTooltip();
@@ -46,7 +49,7 @@ export function ColumnChart({
       markId={String}
     >
       {(width, active) => {
-        const ticks = niceTicks(max);
+        const ticks = niceTicks(max, undefined, whole);
         const top = ticks[ticks.length - 1] || 1;
         // Room for the longest tick label, at about 6.5 px a character
         const left = Math.max(...ticks.map((t) => format(t).length)) * 6.5 + 10;
