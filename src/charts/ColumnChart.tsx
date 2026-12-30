@@ -16,7 +16,7 @@ export interface Column {
 
 interface ColumnChartProps {
   columns: Column[];
-  /** For the axis and the tallest column's label, like "120 h". */
+  /** For the axis, like "120 h". */
   format(value: number): string;
   label: string;
   /** Whether the values count things, so the axis has no fractions. */
@@ -24,10 +24,10 @@ interface ColumnChartProps {
   height?: number;
 }
 
-const MARGIN = { top: 20, right: 4, bottom: 36 };
+const MARGIN = { top: 8, right: 4, bottom: 36 };
 const MAX_WIDTH = 24; // columns never fill a wide slot
 
-/** Vertical columns from one baseline, with the tallest labelled. */
+/** Vertical columns from one baseline. */
 export function ColumnChart({
   columns,
   format,
@@ -132,16 +132,6 @@ export function ColumnChart({
                 {columns[i].sublabel}
               </text>
             ))}
-            {max > 0 && (
-              <text
-                className="strong"
-                x={middle(peak)}
-                y={y(max) - 6}
-                textAnchor="middle"
-              >
-                {format(max)}
-              </text>
-            )}
           </svg>
         );
       }}
