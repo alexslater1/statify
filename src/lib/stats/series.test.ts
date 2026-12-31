@@ -5,7 +5,7 @@ import {
   artistMonths,
   noData,
   series,
-  topArtistsEach,
+  topEach,
   weekdayHour,
 } from "./series.ts";
 
@@ -148,10 +148,10 @@ describe("series", () => {
   });
 });
 
-describe("topArtistsEach", () => {
+describe("topEach", () => {
   it("ranks each week's artists by time, with none in an empty week", () => {
     const period = { first: "2025-01-08", last: "2025-01-21" };
-    const weeks = topArtistsEach(streams, period, "week", [], 5);
+    const weeks = topEach(streams, period, "week", [], 5);
     expect(weeks.map(({ key, topArtists }) => [key, topArtists])).toEqual([
       [
         "2025-W02", // 7 January's stream is before the period
@@ -165,9 +165,19 @@ describe("topArtistsEach", () => {
     ]);
   });
 
+  it("ranks songs by plays, leaving out ones only skipped", () => {
+    const period = { first: "2025-01-01", last: "2025-01-31" };
+    const [month] = topEach(streams, period, "month", [], 5);
+    // Night Bus only got ten seconds
+    expect(month.topSongs).toEqual([
+      { song: 0, plays: 2, ms: 260_000 },
+      { song: 1, plays: 2, ms: 360_000 },
+    ]);
+  });
+
   it("gives no more than asked for", () => {
     const period = { first: "2025-01-01", last: "2025-02-28" };
-    const months = topArtistsEach(streams, period, "month", [], 1);
+    const months = topEach(streams, period, "month", [], 1);
     expect(months.map((m) => m.topArtists.map((a) => a.artist))).toEqual([
       [1],
       [1],

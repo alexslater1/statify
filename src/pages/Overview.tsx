@@ -13,8 +13,8 @@ import { Flag } from "../components/Flag.tsx";
 import { MonthColumns } from "../components/MonthColumns.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { StatTiles } from "../components/StatTiles.tsx";
-import { savedEach, type Each } from "../components/topEach.ts";
-import { TopArtistsEach } from "../components/TopArtistsEach.tsx";
+import { savedEach, type Each } from "../components/topChoice.ts";
+import { TopEach } from "../components/TopEach.tsx";
 import { dataProblems } from "../lib/coverage.ts";
 import { addDays, weekday } from "../lib/dates.ts";
 import {
@@ -65,8 +65,9 @@ export function Overview({
     () => (period ? streamsIn(history, period) : []),
     [history, period],
   );
-  // Here so that it stays the same when the dates change
-  const [each, setEach] = useState(savedEach);
+  // Here so that they stay the same when the dates change
+  const [artistsEach, setArtistsEach] = useState(() => savedEach("artists"));
+  const [songsEach, setSongsEach] = useState(() => savedEach("songs"));
   // Oldest first, like the files in each
   const inOrder = [...exports].sort(
     (a, b) => compare(a.from, b.from) || compare(a.to, b.to),
@@ -98,8 +99,10 @@ export function Overview({
           streams={streams}
           period={period}
           dates={dates}
-          each={each}
-          onEach={setEach}
+          artistsEach={artistsEach}
+          onArtistsEach={setArtistsEach}
+          songsEach={songsEach}
+          onSongsEach={setSongsEach}
         />
       )}
       <h2 className="section-title">Your data</h2>
@@ -137,15 +140,19 @@ function Listening({
   streams,
   period,
   dates,
-  each,
-  onEach,
+  artistsEach,
+  onArtistsEach,
+  songsEach,
+  onSongsEach,
 }: {
   history: History;
   streams: Stream[];
   period: Period;
   dates: Period | null;
-  each: Each;
-  onEach(each: Each): void;
+  artistsEach: Each;
+  onArtistsEach(each: Each): void;
+  songsEach: Each;
+  onSongsEach(each: Each): void;
 }) {
   const { missingDays, artists, songs } = history;
   const stats = useMemo(
@@ -252,13 +259,23 @@ function Listening({
           />
         </Card>
       </div>
-      <TopArtistsEach
+      <TopEach
         history={history}
         streams={streams}
         period={period}
         dates={dates}
-        each={each}
-        onEach={onEach}
+        what="artists"
+        each={artistsEach}
+        onEach={onArtistsEach}
+      />
+      <TopEach
+        history={history}
+        streams={streams}
+        period={period}
+        dates={dates}
+        what="songs"
+        each={songsEach}
+        onEach={onSongsEach}
       />
       <Card
         title="Your artists, month by month"

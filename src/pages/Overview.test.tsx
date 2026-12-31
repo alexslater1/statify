@@ -76,7 +76,7 @@ describe("Overview", () => {
     );
   });
 
-  it("has the top artists of every month, newest first", () => {
+  it("has the top artists and songs of every month, newest first", () => {
     const words = overview(
       historyFile("export", 0, [
         stream("2025-01-01 10:00", "Sundial", "Jo Example"),
@@ -89,6 +89,10 @@ describe("Overview", () => {
       "Top artists each month The 5 you listened to most, newest month first. Months Weeks " +
         "Mar 2025 3 min 1 Jo Example 3 min Feb 2025 No listening " +
         "Jan 2025 9 min 1 The Test Pilots 6 min 2 Jo Example 3 min",
+    );
+    expect(words).toContain(
+      "Top songs each month The 5 you played most, newest month first. Months Weeks " +
+        "Mar 2025 1 play 1 Sundial 1 play · Jo Example",
     );
   });
 

@@ -36,7 +36,7 @@
 }
 
 .top-each-when span,
-.top-each-time {
+.top-each-value {
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -48,7 +48,7 @@
   gap: 4px;
 }
 
-/* The place, then the artist with their time underneath */
+/* The place, then the name with how much underneath */
 .top-each ol li {
   display: grid;
   grid-template-columns: 1.5ch minmax(0, 1fr);
@@ -63,18 +63,26 @@
   background: var(--wash);
 }
 
-.top-each .name-link {
+.top-each-name,
+.top-each-value {
   overflow: hidden;
-  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.top-each-time {
+.top-each-name {
+  font-size: 14px;
+}
+
+.top-each-name .by {
+  color: var(--muted);
+}
+
+.top-each-value {
   grid-column: 2;
 }
 
-/* Narrower, the artists go under the month or week, one to a line */
+/* Narrower, the top five go under the month or week, one to a line */
 @media (max-width: 860px) {
   .top-each > li {
     grid-template-columns: minmax(0, 1fr);
@@ -100,7 +108,7 @@
     padding: 0;
   }
 
-  .top-each-time {
+  .top-each-value {
     grid-column: auto;
   }
 }
