@@ -26,6 +26,11 @@ export function savedPageScroll(): number {
   return saved().page ?? 0;
 }
 
+/** Whether the page had this list on it when it was left. */
+export function wasShowing(list: string): boolean {
+  return saved().lists?.[list] !== undefined;
+}
+
 export function savedListScroll(list: string): number {
   return saved().lists?.[list] ?? 0;
 }

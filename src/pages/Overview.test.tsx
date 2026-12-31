@@ -76,6 +76,22 @@ describe("Overview", () => {
     );
   });
 
+  it("has the top artists of every month, newest first", () => {
+    const words = overview(
+      historyFile("export", 0, [
+        stream("2025-01-01 10:00", "Sundial", "Jo Example"),
+        stream("2025-01-31 11:00"),
+        stream("2025-01-31 12:00"),
+        stream("2025-03-31 12:00", "Sundial", "Jo Example"),
+      ]),
+    );
+    expect(words).toContain(
+      "Top artists each month The 5 you listened to most, newest month first. Months Weeks " +
+        "Mar 2025 3 min 1 Jo Example 3 min Feb 2025 No listening " +
+        "Jan 2025 9 min 1 The Test Pilots 6 min 2 Jo Example 3 min",
+    );
+  });
+
   it("gives each artist's total and busiest month", () => {
     const HOUR = 3_600_000;
     const words = overview(

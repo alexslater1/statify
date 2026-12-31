@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { applyTheme, savedTheme, type ThemeChoice } from "../lib/theme.ts";
-import "../styles/theme-toggle.css";
+import "../styles/toggle.css";
 
 const CHOICES: { choice: ThemeChoice; label: string; icon: ReactNode }[] = [
   {
@@ -36,7 +36,7 @@ export function ThemeToggle() {
   useEffect(() => applyTheme(theme), [theme]);
 
   return (
-    <div className="theme-toggle" role="group" aria-label="Theme">
+    <div className="toggle" role="group" aria-label="Theme">
       {CHOICES.map(({ choice, label, icon }) => (
         <button
           key={choice}

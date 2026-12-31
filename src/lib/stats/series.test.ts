@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { stream } from "../../test/fixtures.ts";
 import { buildHistory } from "../history.ts";
-import { artistMonths, series, weekdayHour } from "./series.ts";
+import {
+  artistMonths,
+  noData,
+  series,
+  topArtistsEach,
+  weekdayHour,
+} from "./series.ts";
 
 const { streams } = buildHistory(
   [
@@ -139,6 +145,43 @@ describe("series", () => {
       [],
     );
     expect(day.topArtist).toBe(0);
+  });
+});
+
+describe("topArtistsEach", () => {
+  it("ranks each week's artists by time, with none in an empty week", () => {
+    const period = { first: "2025-01-08", last: "2025-01-21" };
+    const weeks = topArtistsEach(streams, period, "week", [], 5);
+    expect(weeks.map(({ key, topArtists }) => [key, topArtists])).toEqual([
+      [
+        "2025-W02", // 7 January's stream is before the period
+        [
+          { artist: 0, ms: 200_000, plays: 1 },
+          { artist: 1, ms: 190_000, plays: 1 },
+        ],
+      ],
+      ["2025-W03", []],
+      ["2025-W04", [{ artist: 1, ms: 180_000, plays: 1 }]],
+    ]);
+  });
+
+  it("gives no more than asked for", () => {
+    const period = { first: "2025-01-01", last: "2025-02-28" };
+    const months = topArtistsEach(streams, period, "month", [], 1);
+    expect(months.map((m) => m.topArtists.map((a) => a.artist))).toEqual([
+      [1],
+      [1],
+    ]);
+  });
+});
+
+describe("noData", () => {
+  it("is when none of its days in the period are covered", () => {
+    const period = { first: "2025-01-08", last: "2025-01-21" };
+    const [week] = series(streams, period, "week", []);
+    const days = ["2025-01-08", "2025-01-09", "2025-01-10", "2025-01-11"];
+    expect(noData(week, period, new Set(days))).toBe(false);
+    expect(noData(week, period, new Set([...days, "2025-01-12"]))).toBe(true);
   });
 });
 

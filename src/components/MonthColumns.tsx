@@ -1,8 +1,7 @@
 import { ColumnChart } from "../charts/ColumnChart.tsx";
-import { addDays } from "../lib/dates.ts";
 import { formatMonth, MONTHS } from "../lib/format.ts";
 import type { Period } from "../lib/stats/period.ts";
-import type { Bucket } from "../lib/stats/series.ts";
+import { noData, type Bucket } from "../lib/stats/series.ts";
 import type { TooltipContent } from "./tooltip.ts";
 
 interface MonthColumnsProps<M extends Bucket> {
@@ -56,20 +55,4 @@ export function MonthColumns<M extends Bucket>({
       })}
     />
   );
-}
-
-/** Whether no export covers any of the month's days in the period. */
-function noData(
-  { first, last }: Bucket,
-  period: Period,
-  missing: Set<string>,
-): boolean {
-  for (
-    let day = first < period.first ? period.first : first;
-    day <= last && day <= period.last;
-    day = addDays(day, 1)
-  ) {
-    if (!missing.has(day)) return false;
-  }
-  return true;
 }

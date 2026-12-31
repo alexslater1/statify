@@ -1,7 +1,7 @@
 import { addDays, isoWeek, weekday } from "../dates.ts";
 import { isPlay, type Stream } from "../history.ts";
 import { inPeriod, months, type Period } from "./period.ts";
-import { count, topKey } from "./top.ts";
+import { count, topArtists, topKey, type ArtistTotal } from "./top.ts";
 
 export type Unit = "day" | "week" | "month";
 
@@ -72,6 +72,57 @@ export function series(
     bucket.topArtist = topKey(perArtist);
   }
   return buckets;
+}
+
+export interface TopBucket extends Bucket {
+  topArtists: ArtistTotal[]; // by listening time
+}
+
+/** The same as series, with up to `limit` top artists for each. */
+export function topArtistsEach(
+  streams: Stream[],
+  period: Period,
+  unit: Unit,
+  missingDays: string[],
+  limit: number,
+): TopBucket[] {
+  // Group by day first, as there are far fewer days than streams
+  const byDay = new Map<string, Stream[]>();
+  for (const s of streams) {
+    const day = byDay.get(s.day);
+    if (day) day.push(s);
+    else byDay.set(s.day, [s]);
+  }
+  const byFirstDay = new Map<string, Stream[][]>();
+  for (const [day, own] of byDay) {
+    if (!inPeriod(day, period)) continue;
+    const first = startOf(day, unit);
+    const days = byFirstDay.get(first);
+    if (days) days.push(own);
+    else byFirstDay.set(first, [own]);
+  }
+  return series(streams, period, unit, missingDays).map((bucket) => ({
+    ...bucket,
+    topArtists: topArtists((byFirstDay.get(bucket.first) ?? []).flat())
+      .filter((a) => a.ms > 0)
+      .slice(0, limit),
+  }));
+}
+
+/** Whether no export covers any of a bucket's days in the period. */
+export function noData(
+  { first, last }: Bucket,
+  period: Period,
+  missing: Set<string>,
+): boolean {
+  for (
+    let day = first < period.first ? period.first : first;
+    day <= last && day <= period.last;
+    day = addDays(day, 1)
+  ) {
+    if (!missing.has(day)) return false;
+  }
+  return true;
 }
 
 /** Listening time by weekday (Monday first) and hour of the day. */

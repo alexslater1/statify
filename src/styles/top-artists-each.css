@@ -1,0 +1,106 @@
+.top-each-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.top-each,
+.top-each ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Every row is the same height, so it's known where each one goes */
+.top-each > li {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: var(--row-height);
+  border-top: 1px solid var(--grid);
+}
+
+.top-each > li:first-child {
+  border-top-color: transparent;
+}
+
+.top-each-when {
+  display: grid;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.top-each-when strong {
+  font-weight: 600;
+}
+
+.top-each-when span,
+.top-each-time {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.top-each ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+/* The place, then the artist with their time underneath */
+.top-each ol li {
+  display: grid;
+  grid-template-columns: 1.5ch minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+
+.top-each ol li:hover,
+.top-each ol li:focus-within {
+  background: var(--wash);
+}
+
+.top-each .name-link {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-each-time {
+  grid-column: 2;
+}
+
+/* Narrower, the artists go under the month or week, one to a line */
+@media (max-width: 860px) {
+  .top-each > li {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 4px;
+  }
+
+  .top-each-when {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .top-each ol {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .top-each ol li {
+    grid-template-columns: 1.5ch minmax(0, 1fr) auto;
+    height: 22px;
+    padding: 0;
+  }
+
+  .top-each-time {
+    grid-column: auto;
+  }
+}

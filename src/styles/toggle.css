@@ -1,4 +1,5 @@
-.theme-toggle {
+/* Buttons side by side, with one chosen */
+.toggle {
   display: inline-flex;
   gap: 2px;
   padding: 2px;
@@ -7,29 +8,30 @@
   border-radius: 8px;
 }
 
-.theme-toggle button {
+.toggle button {
   display: grid;
   place-items: center;
-  width: 30px;
   height: 26px;
-  padding: 0;
+  padding: 0 7px;
   border: 0;
   border-radius: 6px;
   background: none;
   color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
   cursor: pointer;
 }
 
-.theme-toggle button:hover {
+.toggle button:hover {
   color: var(--ink);
 }
 
-.theme-toggle button[aria-pressed="true"] {
+.toggle button[aria-pressed="true"] {
   background: var(--wash);
   color: var(--accent-text);
 }
 
-.theme-toggle svg {
+.toggle svg {
   width: 16px;
   height: 16px;
   fill: none;

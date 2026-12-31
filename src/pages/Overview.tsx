@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Calendar } from "../charts/Calendar.tsx";
 import { scrollSub } from "../charts/layout.ts";
 import { BARS_SHOWN, RankedBars } from "../charts/RankedBars.tsx";
@@ -13,6 +13,8 @@ import { Flag } from "../components/Flag.tsx";
 import { MonthColumns } from "../components/MonthColumns.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { StatTiles } from "../components/StatTiles.tsx";
+import { savedEach, type Each } from "../components/topEach.ts";
+import { TopArtistsEach } from "../components/TopArtistsEach.tsx";
 import { dataProblems } from "../lib/coverage.ts";
 import { addDays, weekday } from "../lib/dates.ts";
 import {
@@ -63,6 +65,8 @@ export function Overview({
     () => (period ? streamsIn(history, period) : []),
     [history, period],
   );
+  // Here so that it stays the same when the dates change
+  const [each, setEach] = useState(savedEach);
   // Oldest first, like the files in each
   const inOrder = [...exports].sort(
     (a, b) => compare(a.from, b.from) || compare(a.to, b.to),
@@ -94,6 +98,8 @@ export function Overview({
           streams={streams}
           period={period}
           dates={dates}
+          each={each}
+          onEach={setEach}
         />
       )}
       <h2 className="section-title">Your data</h2>
@@ -131,11 +137,15 @@ function Listening({
   streams,
   period,
   dates,
+  each,
+  onEach,
 }: {
   history: History;
   streams: Stream[];
   period: Period;
   dates: Period | null;
+  each: Each;
+  onEach(each: Each): void;
 }) {
   const { missingDays, artists, songs } = history;
   const stats = useMemo(
@@ -242,6 +252,14 @@ function Listening({
           />
         </Card>
       </div>
+      <TopArtistsEach
+        history={history}
+        streams={streams}
+        period={period}
+        dates={dates}
+        each={each}
+        onEach={onEach}
+      />
       <Card
         title="Your artists, month by month"
         sub={scrollSub(
