@@ -1,8 +1,8 @@
 // Spotify lists some songs and artists under more than one name ("Sundial" /
 // "Sundial - Remastered", "I've" / "I’ve"), so names are matched loosely.
 
-// A letter, number or underscore in any script, like Python's \w. JavaScript's
-// \w and \b only know English letters.
+// A letter, number or underscore in any script. \w and \b only know English
+// letters.
 const WORD = String.raw`[\p{L}\p{N}_]`;
 const wholeWords = (words: string) =>
   String.raw`(?<!${WORD})(?:${words})(?!${WORD})`;
@@ -66,8 +66,8 @@ export function matchWords(name: string): string[] {
     .filter(Boolean);
 }
 
-// Python's str.casefold() for the letters where it differs from lower case
-// after decomposing: German ß and Greek final sigma.
+// Lower case, with German ß as "ss" and both forms of the Greek sigma as one
+// letter.
 function casefold(text: string): string {
   return text.toLowerCase().replace(/ß/g, "ss").replace(/ς/g, "σ");
 }

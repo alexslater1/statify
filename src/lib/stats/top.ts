@@ -16,7 +16,7 @@ export interface SongTotal {
  * Artists by listening time, most first. Artists with the same time stay in
  * the order they first appear.
  */
-export function topArtists(streams: Stream[], limit = Infinity): ArtistTotal[] {
+export function topArtists(streams: Stream[]): ArtistTotal[] {
   const totals = new Map<number, ArtistTotal>();
   for (const s of streams) {
     let total = totals.get(s.artist);
@@ -26,7 +26,7 @@ export function topArtists(streams: Stream[], limit = Infinity): ArtistTotal[] {
     total.ms += s.ms;
     if (isPlay(s)) total.plays++;
   }
-  return [...totals.values()].sort((a, b) => b.ms - a.ms).slice(0, limit);
+  return [...totals.values()].sort((a, b) => b.ms - a.ms);
 }
 
 /**

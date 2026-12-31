@@ -24,7 +24,7 @@ export function AddFiles({ onAdd, reading, notice }: AddFilesProps) {
   };
 
   return (
-    <div className="add-files">
+    <div>
       <button
         type="button"
         className="button primary"

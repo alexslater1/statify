@@ -31,7 +31,7 @@ describe("topArtists", () => {
       ],
       [],
     );
-    expect(topArtists(streams, 2).map((a) => a.artist)).toEqual([0, 1]);
+    expect(topArtists(streams).map((a) => a.artist)).toEqual([0, 1, 2]);
   });
 });
 

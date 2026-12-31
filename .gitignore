@@ -1,11 +1,8 @@
 # Personal Spotify streaming data
 data/
 
-# Generated stats output
+# Listening stats from the old Python script
 output/
-
-# Python
-__pycache__/
 
 # Node
 node_modules/
