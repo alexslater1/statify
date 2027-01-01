@@ -34,13 +34,51 @@ const FEAT = /\s*[([](?:feat\.?|ft\.|featuring)\s[^()[\]]*[)\]]/giu;
  * demos and acoustic versions are different recordings and keep their tags.
  */
 export function songTitle(track: string): string {
-  let title = track.replace(FEAT, "");
+  const title = withoutTags(
+    track.replace(FEAT, ""),
+    (tag) => SAME_RECORDING.test(tag) && !OTHER_RECORDING.test(tag),
+  );
+  return title || track;
+}
+
+/** `name` without the tags at its end that `drop` picks, unless that's all. */
+function withoutTags(name: string, drop: (tag: string) => boolean): string {
+  let title = name;
   for (let match = TAG.exec(title); match; match = TAG.exec(title)) {
-    const tag = match[1] ?? match[2] ?? match[3];
-    if (!SAME_RECORDING.test(tag) || OTHER_RECORDING.test(tag)) break;
+    if (!drop(match[1] ?? match[2] ?? match[3])) break;
     title = title.slice(0, match.index);
   }
-  return title.trim() || track;
+  return title.trim() || name.trim();
+}
+
+// Tags on an album that name an edition of it: "(Deluxe Edition)", "[2011
+// Remaster]"...
+const EDITION = new RegExp(
+  wholeWords(
+    "deluxe|expanded|extended|edition|reissue|remaster(?:ed)?|bonus tracks?|" +
+      "anniversary",
+  ),
+  "iu",
+);
+// ...unless they also name different recordings. "(Taylor's Version)" has no
+// word for an edition, so it stays a different album too.
+const OTHER_ALBUM = new RegExp(
+  wholeWords(
+    "live|concert|re-?mix(?:es|ed)?|mix(?:es)?|demos?|acoustic|unplugged|" +
+      "instrumentals?|sessions?|commentary|karaoke",
+  ),
+  "iu",
+);
+
+/**
+ * The album's title without tags for an edition of it, so "Night Shift (Deluxe
+ * Edition)" is "Night Shift".
+ */
+export function albumTitle(album: string): string {
+  return withoutTags(
+    album,
+    (tag) => EDITION.test(tag) && !OTHER_ALBUM.test(tag),
+  );
 }
 
 /**

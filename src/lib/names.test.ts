@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchKey, matchWords, songTitle } from "./names.ts";
+import { albumTitle, matchKey, matchWords, songTitle } from "./names.ts";
 
 describe("songTitle", () => {
   it.each([
@@ -122,5 +122,28 @@ describe("matchWords", () => {
     ["  ", []],
   ])("splits %j", (name, words) => {
     expect(matchWords(name)).toEqual(words);
+  });
+});
+
+describe("albumTitle", () => {
+  it.each([
+    "Night Shift (Deluxe Edition)",
+    "Night Shift [2011 Remaster]",
+    "Night Shift - Expanded Edition",
+    "Night Shift (20th Anniversary) [Remastered]",
+    "Night Shift (Bonus Track Version)",
+  ])("drops the edition from %s", (album) => {
+    expect(albumTitle(album)).toBe("Night Shift");
+  });
+
+  it.each([
+    "Night Shift (Live)",
+    "Night Shift (Live - Deluxe Edition)",
+    "Night Shift (Remixes) ",
+    "Night Shift (Jo's Version)",
+    "Night Shift (The Mixtape)",
+    "(Deluxe)",
+  ])("keeps %s as another album", (album) => {
+    expect(albumTitle(album)).toBe(album.trim());
   });
 });

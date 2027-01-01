@@ -3,7 +3,13 @@ import { buildLibrary } from "../lib/library.ts";
 import { loadExports } from "../lib/spotify/exports.ts";
 import { calendarYear, periodIn } from "../lib/stats/dates.ts";
 import type { Period } from "../lib/stats/period.ts";
-import { daily, historyFile, stream } from "../test/fixtures.ts";
+import {
+  daily,
+  extendedFile,
+  extendedRow,
+  historyFile,
+  stream,
+} from "../test/fixtures.ts";
 import { text } from "../test/render.tsx";
 import { Overview } from "./Overview.tsx";
 
@@ -74,6 +80,47 @@ describe("Overview", () => {
     expect(words).toContain(
       "Top songs By plays of 30 seconds or more. 1 Paper Lanterns · The Test Pilots 2 2 Sundial · Jo Example 1",
     );
+  });
+
+  describe("albums", () => {
+    const rows = ["A", "B", "C", "D", "E"].map((track, i) =>
+      extendedRow(`2025-01-01T10:0${i * 2}:00Z`, track, undefined, 120_000),
+    );
+    const extended = (rows: object[]) =>
+      overview(extendedFile("history", "Audio_2025", rows));
+
+    it("has the albums listened to in full", () => {
+      const words = extended([
+        ...rows,
+        extendedRow("2025-02-01T10:00:00Z", "A", undefined, 600_000),
+      ]);
+      expect(words).toContain(
+        "Album listens 1 at least 80% in one sitting Different albums 1 Share 50% of your listening",
+      );
+      expect(words).toContain(
+        "Top albums By how many times you listened to them in full. 1 Night Shift · The Test Pilots 1",
+      );
+    });
+
+    it("says when there aren't any", () => {
+      expect(extended(rows.slice(1))).toContain(
+        "You didn't listen to any albums in full in these dates.",
+      );
+    });
+
+    it("asks for extended history, which names albums", () => {
+      expect(overview(older)).toContain(
+        "To see the albums you've listened to in full, add your Extended streaming history.",
+      );
+    });
+
+    it("asks for history saved without shuffle again", () => {
+      expect(
+        extended(rows.map((row) => ({ ...row, shuffle: undefined }))),
+      ).toContain(
+        "Add history again to count the albums you've listened to in full.",
+      );
+    });
   });
 
   it("has the top artists and songs of every month, newest first", () => {

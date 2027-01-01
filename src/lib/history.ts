@@ -1,5 +1,5 @@
 import { addDays, formatLocal, toLocal } from "./dates.ts";
-import { matchKey, songTitle } from "./names.ts";
+import { albumTitle, matchKey, songTitle } from "./names.ts";
 import type { Range } from "./spotify/exports.ts";
 import type { StreamRecord } from "./spotify/files.ts";
 
@@ -16,6 +16,13 @@ export interface Song {
   artist: number;
 }
 
+export interface Album {
+  id: number;
+  key: string; // see matchKey; only unique for one artist
+  title: string; // the newest spelling, without tags like "Deluxe Edition"
+  artist: number;
+}
+
 export interface Stream {
   time: number; // when it ended, in milliseconds since 1970
   day: string; // local "YYYY-MM-DD"
@@ -23,6 +30,11 @@ export interface Stream {
   artist: number;
   song: number;
   ms: number; // how long it played
+  /** null if the export doesn't say, like all account data. */
+  album: number | null;
+  /** Which edition of the album, with an ID no other album's shares. */
+  edition: number | null;
+  shuffle: boolean | null; // null if the export doesn't say
 }
 
 /** Spotify counts a stream as a play once it passes 30 seconds. */
@@ -36,6 +48,7 @@ export interface History {
   streams: Stream[]; // oldest first
   artists: Artist[]; // indexed by ID
   songs: Song[]; // indexed by ID
+  albums: Album[]; // indexed by ID
   /** Stretches no export covers, as local "YYYY-MM-DD HH:MM". */
   gaps: Range[];
   /** Local days wholly inside a gap: "no data", not "no listening". */
@@ -44,15 +57,19 @@ export interface History {
 
 /**
  * Turns merged streams into a history: unknown artists dropped, times in local
- * time, and each song and artist matched across spellings and given an ID.
- * Songs by different artists never match, even with the same title. `gaps` are
+ * time, and each song, album and artist matched across spellings and given an
+ * ID. Songs and albums by different artists never match, even with the same
+ * title. `gaps` are
  * from findGaps.
  */
 export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
   const artists: Artist[] = [];
   const songs: Song[] = [];
+  const albums: Album[] = [];
   const artistIds = new Map<string, number>();
   const songIds = new Map<string, number>(); // by artist ID and song key
+  const albumIds = new Map<string, number>(); // by artist ID and album key
+  const editionIds = new Map<string, number>(); // the same, for its full title
   const streams: Stream[] = [];
 
   const sorted = records
@@ -63,6 +80,10 @@ export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
   // Names repeat far more than they vary, so each is matched once
   const artistKeys = new Map<string, string>();
   const titles = new Map<string, { title: string; songKey: string }>();
+  const albumTitles = new Map<
+    string,
+    { title: string; albumKey: string; editionKey: string }
+  >();
   for (const r of sorted) {
     // Oldest first, so the newest spelling of each name wins
     let artistKey = artistKeys.get(r.artistName);
@@ -91,8 +112,42 @@ export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
     }
     songs[song].title = title;
 
+    let album: number | null = null;
+    let edition: number | null = null;
+    if (r.album) {
+      let named = albumTitles.get(r.album);
+      if (!named) {
+        const title = albumTitle(r.album);
+        named = {
+          title,
+          albumKey: matchKey(title),
+          editionKey: matchKey(r.album),
+        };
+        albumTitles.set(r.album, named);
+      }
+      const { title, albumKey, editionKey } = named;
+      album = albumIds.get(`${artist} ${albumKey}`) ?? albums.length;
+      if (album === albums.length) {
+        albumIds.set(`${artist} ${albumKey}`, album);
+        albums.push({ id: album, key: albumKey, title, artist });
+      }
+      albums[album].title = title;
+      edition = editionIds.get(`${artist} ${editionKey}`) ?? editionIds.size;
+      editionIds.set(`${artist} ${editionKey}`, edition);
+    }
+
     const { time, day, hour } = toLocal(r.endTime);
-    streams.push({ time, day, hour, artist, song, ms: r.msPlayed });
+    streams.push({
+      time,
+      day,
+      hour,
+      artist,
+      song,
+      ms: r.msPlayed,
+      album,
+      edition,
+      shuffle: r.shuffle ?? null,
+    });
   }
 
   const localGaps = gaps.map(({ from, to }) => ({
@@ -115,6 +170,7 @@ export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
     streams,
     artists,
     songs,
+    albums,
     gaps: localGaps,
     missingDays: [...new Set(missingDays)].sort(),
   };

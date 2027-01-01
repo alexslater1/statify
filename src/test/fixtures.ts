@@ -21,6 +21,30 @@ export function extendedStream(
   return { ...stream(endTime, ...rest), album: "Night Shift", shuffle: false };
 }
 
+/**
+ * Three-minute streams of `tracks` from an album, one after another, the first
+ * ending at `endTime`.
+ */
+export function albumStreams(
+  endTime: string,
+  tracks: string[],
+  { album = "Night Shift", shuffle = false, artist = "The Test Pilots" } = {},
+): StreamRecord[] {
+  const start = Date.parse(`${endTime.replace(" ", "T")}Z`);
+  return tracks.map((track, i) => ({
+    ...stream(
+      new Date(start + i * 180_000)
+        .toISOString()
+        .slice(0, 16)
+        .replace("T", " "),
+      track,
+      artist,
+    ),
+    album,
+    shuffle,
+  }));
+}
+
 /** A stream at noon UTC each day from `first` to `last` ("YYYY-MM-DD"). */
 export function daily(
   first: string,

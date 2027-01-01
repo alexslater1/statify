@@ -13,6 +13,7 @@ Stats from your Spotify listening history, in a web app that runs entirely in yo
 - Every artist and song you've played, most played first
 - Your top 5 artists and songs for every month or week
 - Each artist's hours, month by month
+- The albums you've listened to in full: how often, which ones, and how much of your listening they are
 
 **Each artist and song**: click a name, or search in the bar at the top.
 
@@ -39,6 +40,12 @@ Nothing is uploaded. Only the music streaming history files are read, not the re
 ## How it counts
 
 **Plays.** A play is 30 seconds or more. Artists rank by time listened, and songs by plays. Podcasts, audiobooks and tracks with an unknown artist are left out, and so are streams the extended history lists twice.
+
+**Albums.** You've listened to an album when you play at least 80% of its tracks in one sitting, not on shuffle. Up to two other songs in a row can come in between, and pauses of up to half an hour. Playing it twice in a row counts twice. This needs the extended history, since account data doesn't name albums.
+
+- Spotify doesn't say what's on an album, so its tracks are the ones you've ever played from it. An album you've only played part of can look complete.
+- Editions like "(Deluxe Edition)" count as the same album. You don't need to hear the extra tracks if you've also played the standard edition through.
+- Albums with fewer than 5 tracks you've played aren't counted.
 
 **Several exports.** Exports often overlap. Where they do, the extended history is used, or else the newer export. Dropping duplicates isn't enough, because Spotify renames some tracks between exports. Below the charts, the page shows each export's dates and files and where they overlap. It warns you if:
 

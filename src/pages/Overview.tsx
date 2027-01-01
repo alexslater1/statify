@@ -6,6 +6,7 @@ import { quantileBins } from "../charts/scale.ts";
 import { ScaleLegend } from "../charts/ScaleLegend.tsx";
 import { PANELS_SHOWN, SmallMultiples } from "../charts/SmallMultiples.tsx";
 import { WeekHourChart } from "../charts/WeekHourChart.tsx";
+import { AlbumListens } from "../components/AlbumListens.tsx";
 import { Card } from "../components/Card.tsx";
 import type { Exports } from "../components/exports.ts";
 import { ExportsCard } from "../components/ExportsCard.tsx";
@@ -33,6 +34,7 @@ import {
 import type { Artist, History, Stream } from "../lib/history.ts";
 import { artistHref, songHref } from "../lib/route.ts";
 import type { Export } from "../lib/spotify/exports.ts";
+import type { AlbumListen } from "../lib/stats/albums.ts";
 import { newArtists } from "../lib/stats/discovery.ts";
 import { months, streamsIn, type Period } from "../lib/stats/period.ts";
 import { artistMonths, series, weekdayHour } from "../lib/stats/series.ts";
@@ -60,7 +62,7 @@ export function Overview({
   dateFilter,
   ...data
 }: OverviewProps) {
-  const { overlaps, gaps, history } = library;
+  const { overlaps, gaps, history, albumListens } = library;
   const streams = useMemo(
     () => (period ? streamsIn(history, period) : []),
     [history, period],
@@ -103,6 +105,8 @@ export function Overview({
           onArtistsEach={setArtistsEach}
           songsEach={songsEach}
           onSongsEach={setSongsEach}
+          exports={inOrder}
+          albumListens={albumListens}
         />
       )}
       <h2 className="section-title">Your data</h2>
@@ -144,6 +148,8 @@ function Listening({
   onArtistsEach,
   songsEach,
   onSongsEach,
+  exports,
+  albumListens,
 }: {
   history: History;
   streams: Stream[];
@@ -153,6 +159,8 @@ function Listening({
   onArtistsEach(each: Each): void;
   songsEach: Each;
   onSongsEach(each: Each): void;
+  exports: Export[];
+  albumListens: AlbumListen[];
 }) {
   const { missingDays, artists, songs } = history;
   const stats = useMemo(
@@ -291,6 +299,16 @@ function Listening({
           artists={artists}
         />
       </Card>
+
+      <h2 className="section-title">Albums</h2>
+      <AlbumListens
+        history={history}
+        all={albumListens}
+        months={stats.months}
+        period={period}
+        dates={dates}
+        exports={exports}
+      />
     </>
   );
 }

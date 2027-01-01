@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stream } from "../test/fixtures.ts";
+import { albumStreams, stream } from "../test/fixtures.ts";
 import { buildHistory, isPlay } from "./history.ts";
 
 describe("buildHistory", () => {
@@ -28,6 +28,9 @@ describe("buildHistory", () => {
         artist: 0,
         song: 0,
         ms: 180_000,
+        album: null,
+        edition: null,
+        shuffle: null,
       },
       {
         time: Date.UTC(2025, 6, 1, 23, 30),
@@ -36,7 +39,30 @@ describe("buildHistory", () => {
         artist: 0,
         song: 0,
         ms: 180_000,
+        album: null,
+        edition: null,
+        shuffle: null,
       },
+    ]);
+  });
+
+  it("matches editions of an album, but not other artists' albums", () => {
+    const from = (day: number, album: string, artist?: string) =>
+      albumStreams(`2025-01-0${day} 10:00`, ["A"], { album, artist });
+    const { streams, albums } = buildHistory(
+      [
+        ...from(1, "Night shift"),
+        ...from(2, "Night Shift (Deluxe)"),
+        ...from(3, "Night Shift", "Jo Example"),
+        ...from(4, "Night Shift"),
+      ],
+      [],
+    );
+    expect(streams.map((s) => s.album)).toEqual([0, 0, 1, 0]);
+    expect(streams.map((s) => s.edition)).toEqual([0, 1, 2, 0]);
+    expect(albums).toEqual([
+      { id: 0, key: "nightshift", title: "Night Shift", artist: 0 },
+      { id: 1, key: "nightshift", title: "Night Shift", artist: 1 },
     ]);
   });
 
