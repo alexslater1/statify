@@ -1,13 +1,12 @@
 import { addDays, isoWeek, weekday } from "../dates.ts";
 import { isPlay, type Stream } from "../history.ts";
+import { topAlbums, type AlbumListen, type AlbumTotal } from "./albums.ts";
 import { inPeriod, months, type Period } from "./period.ts";
 import {
-  albumsByTime,
   count,
   topArtists,
   topKey,
   topSongs,
-  type AlbumTime,
   type ArtistTotal,
   type SongTotal,
 } from "./top.ts";
@@ -86,13 +85,17 @@ export function series(
 export interface TopBucket extends Bucket {
   topArtists: ArtistTotal[]; // by listening time
   topSongs: SongTotal[]; // by plays
-  topAlbums: AlbumTime[]; // by listening time
+  topAlbums: AlbumTotal[]; // by full listens
+  albumListens: number; // full listens that started in it
 }
 
-/** The same as series, with up to `limit` top artists, songs and albums for
- * each. */
+/**
+ * The same as series, with up to `limit` top artists, songs and albums for
+ * each. `listens` is from findAlbumListens.
+ */
 export function topEach(
   streams: Stream[],
+  listens: AlbumListen[],
   period: Period,
   unit: Unit,
   missingDays: string[],
@@ -113,17 +116,25 @@ export function topEach(
     if (days) days.push(own);
     else byFirstDay.set(first, [own]);
   }
+  const listensByFirstDay = new Map<string, AlbumListen[]>();
+  for (const listen of listens) {
+    if (!inPeriod(listen.day, period)) continue;
+    const first = startOf(listen.day, unit);
+    const own = listensByFirstDay.get(first);
+    if (own) own.push(listen);
+    else listensByFirstDay.set(first, [listen]);
+  }
   return series(streams, period, unit, missingDays).map((bucket) => {
     const own = (byFirstDay.get(bucket.first) ?? []).flat();
+    const ownListens = listensByFirstDay.get(bucket.first) ?? [];
     return {
       ...bucket,
       topArtists: topArtists(own)
         .filter((a) => a.ms > 0)
         .slice(0, limit),
       topSongs: topSongs(own, limit),
-      topAlbums: albumsByTime(own)
-        .filter((a) => a.ms > 0)
-        .slice(0, limit),
+      topAlbums: topAlbums(ownListens).slice(0, limit),
+      albumListens: ownListens.length,
     };
   });
 }

@@ -1,15 +1,11 @@
 import { useMemo } from "react";
-import { scrollSub } from "../charts/layout.ts";
-import { BARS_SHOWN, RankedBars } from "../charts/RankedBars.tsx";
 import {
   countOf,
-  formatHours,
   formatList,
   formatNumber,
   formatPercent,
 } from "../lib/format.ts";
 import type { History } from "../lib/history.ts";
-import { albumHref, artistHref } from "../lib/route.ts";
 import { lacksShuffle } from "../lib/saved.ts";
 import type { Export } from "../lib/spotify/exports.ts";
 import {
@@ -30,20 +26,18 @@ interface AlbumListensProps {
   /** All the listening in each month of the period. */
   months: Bucket[];
   period: Period;
-  dates: Period | null;
   exports: Export[];
 }
 
-/** How much the user listens to whole albums, and which. */
+/** How much the user listens to whole albums, and when. */
 export function AlbumListens({
   history,
   all,
   months,
   period,
-  dates,
   exports,
 }: AlbumListensProps) {
-  const { albums, artists } = history;
+  const { albums } = history;
   const { listens, share } = useMemo(
     () => albumListening(all, history, period),
     [all, history, period],
@@ -130,39 +124,6 @@ export function AlbumListens({
                   (a, i) =>
                     `${i + 1}. ${albums[a.album].title} (${formatNumber(a.listens)})`,
                 ),
-            };
-          }}
-        />
-      </Card>
-      <Card
-        title="Most listened to in full"
-        sub={scrollSub(
-          "By how many times you listened to all or most of them in one sitting.",
-          top.length > BARS_SHOWN,
-        )}
-      >
-        <RankedBars
-          id="albums"
-          label="Albums by times listened to in full"
-          items={top}
-          row={({ album, listens, ms }) => {
-            const { title, artist } = albums[album];
-            return {
-              key: album,
-              name: title,
-              href: albumHref(albums[album], artists[artist], dates),
-              by: artists[artist].name,
-              byHref: artistHref(artists[artist], dates),
-              value: listens,
-              valueText: formatNumber(listens),
-              tip: {
-                value: countOf(listens, "listen"),
-                lines: [
-                  title,
-                  artists[artist].name,
-                  `${formatHours(ms)} in those listens`,
-                ],
-              },
             };
           }}
         />

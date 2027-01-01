@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { stream } from "../../test/fixtures.ts";
+import { albumStreams, stream } from "../../test/fixtures.ts";
 import { buildHistory } from "../history.ts";
+import { findAlbumListens } from "./albums.ts";
 import {
   artistMonths,
   noData,
@@ -151,7 +152,7 @@ describe("series", () => {
 describe("topEach", () => {
   it("ranks each week's artists by time, with none in an empty week", () => {
     const period = { first: "2025-01-08", last: "2025-01-21" };
-    const weeks = topEach(streams, period, "week", [], 5);
+    const weeks = topEach(streams, [], period, "week", [], 5);
     expect(weeks.map(({ key, topArtists }) => [key, topArtists])).toEqual([
       [
         "2025-W02", // 7 January's stream is before the period
@@ -167,7 +168,7 @@ describe("topEach", () => {
 
   it("ranks songs by plays, leaving out ones only skipped", () => {
     const period = { first: "2025-01-01", last: "2025-01-31" };
-    const [month] = topEach(streams, period, "month", [], 5);
+    const [month] = topEach(streams, [], period, "month", [], 5);
     // Night Bus only got ten seconds
     expect(month.topSongs).toEqual([
       { song: 0, plays: 2, ms: 260_000 },
@@ -177,10 +178,52 @@ describe("topEach", () => {
 
   it("gives no more than asked for", () => {
     const period = { first: "2025-01-01", last: "2025-02-28" };
-    const months = topEach(streams, period, "month", [], 1);
+    const months = topEach(streams, [], period, "month", [], 1);
     expect(months.map((m) => m.topArtists.map((a) => a.artist))).toEqual([
       [1],
       [1],
+    ]);
+  });
+
+  it("ranks albums by full listens, not time", () => {
+    const tracks = ["A", "B", "C", "D", "E"];
+    const sundials = { album: "Sundials" };
+    const history = buildHistory(
+      [
+        // Longer in all, but only listened to in full once
+        ...albumStreams("2025-01-06 10:00", tracks),
+        ...albumStreams("2025-01-07 10:00", ["A", "B", "C"]),
+        ...albumStreams("2025-01-08 10:00", ["A", "B", "C"]),
+        ...albumStreams("2025-01-09 10:00", tracks, sundials),
+        ...albumStreams("2025-01-10 10:00", tracks, sundials),
+        // Another month, and outside the period
+        ...albumStreams("2025-02-10 10:00", tracks),
+        ...albumStreams("2025-03-10 10:00", tracks),
+      ],
+      [],
+    );
+    const months = topEach(
+      history.streams,
+      findAlbumListens(history),
+      { first: "2025-01-01", last: "2025-02-28" },
+      "month",
+      [],
+      5,
+    );
+    expect(
+      months.map((m) => [
+        m.albumListens,
+        m.topAlbums.map((a) => [history.albums[a.album].title, a.listens]),
+      ]),
+    ).toEqual([
+      [
+        3,
+        [
+          ["Sundials", 2],
+          ["Night Shift", 1],
+        ],
+      ],
+      [1, [["Night Shift", 1]]],
     ]);
   });
 });

@@ -16,6 +16,7 @@ import {
 } from "../lib/format.ts";
 import type { History, Stream } from "../lib/history.ts";
 import { albumHref, artistHref, songHref } from "../lib/route.ts";
+import type { AlbumListen } from "../lib/stats/albums.ts";
 import type { Period } from "../lib/stats/period.ts";
 import { noData, topEach, type TopBucket } from "../lib/stats/series.ts";
 import "../styles/top-each.css";
@@ -26,9 +27,18 @@ import { topList, type Each, type What } from "./topChoice.ts";
 
 const LIMIT = 5;
 
+/** What puts something in the top five. */
+const MOST: Record<What, string> = {
+  artists: "listened to most",
+  songs: "played most",
+  albums: "listened to in full most often",
+};
+
 interface TopEachProps {
   history: History;
   streams: Stream[]; // the period's
+  /** Every album listen, from findAlbumListens. */
+  albumListens: AlbumListen[];
   period: Period;
   dates: Period | null;
   what: What;
@@ -37,11 +47,26 @@ interface TopEachProps {
 }
 
 /** The top artists, songs or albums of every month or week, newest first. */
-export function TopEach({ what, each, onEach, ...listening }: TopEachProps) {
-  const { history, streams, period } = listening;
+export function TopEach({
+  what,
+  each,
+  onEach,
+  streams,
+  albumListens,
+  ...listening
+}: TopEachProps) {
+  const { history, period } = listening;
   const buckets = useMemo(
-    () => topEach(streams, period, each, history.missingDays, LIMIT).reverse(),
-    [streams, period, each, history],
+    () =>
+      topEach(
+        streams,
+        albumListens,
+        period,
+        each,
+        history.missingDays,
+        LIMIT,
+      ).reverse(),
+    [streams, albumListens, period, each, history],
   );
   // Narrower, the top five go under the month or week rather than beside it
   const stacked = useMedia(TABLET);
@@ -50,7 +75,7 @@ export function TopEach({ what, each, onEach, ...listening }: TopEachProps) {
     <Card
       title={`Top ${what} each ${each}`}
       sub={scrollSub(
-        `The ${LIMIT} you ${what === "songs" ? "played" : "listened to"} most, newest ${each} first.`,
+        `The ${LIMIT} you ${MOST[what]}, newest ${each} first.`,
         buckets.length > shown,
       )}
       action={
@@ -100,7 +125,7 @@ function Rows({
   stacked,
   shown,
   rowHeight,
-}: Omit<TopEachProps, "onEach" | "streams"> & {
+}: Omit<TopEachProps, "onEach" | "streams" | "albumListens"> & {
   buckets: TopBucket[];
   stacked: boolean;
   shown: number;
@@ -141,22 +166,21 @@ function Rows({
       }));
     }
     if (what === "albums") {
-      return bucket.topAlbums.map(({ album, ms, plays }, i) => {
+      return bucket.topAlbums.map(({ album, listens, ms }, i) => {
         const { title, artist } = albums[album];
         return {
           id: album,
           name: title,
           href: albumHref(albums[album], artists[artist], dates),
           by: artists[artist].name,
-          value: formatDuration(ms),
+          value: countOf(listens, "listen"),
           tip: {
-            value: formatDuration(ms),
+            value: countOf(listens, "listen"),
             lines: [
               title,
               artists[artist].name,
               `#${i + 1}, ${when}`,
-              countOf(plays, "play"),
-              `${formatPercent(ms / bucket.ms)} of that ${each}'s listening`,
+              `${formatDuration(ms)} in those listens`,
             ],
           },
         };
@@ -219,10 +243,11 @@ function Rows({
               ? formatMonth(bucket.key)
               : formatDays(bucket.first, bucket.last);
           const top = places(bucket, when);
-          const total =
-            what === "songs"
-              ? countOf(bucket.plays, "play")
-              : formatDuration(bucket.ms);
+          const total = {
+            artists: formatDuration(bucket.ms),
+            songs: countOf(bucket.plays, "play"),
+            albums: countOf(bucket.albumListens, "album listen"),
+          }[what];
           return (
             <li
               key={bucket.key}

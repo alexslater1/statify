@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildHistory } from "../lib/history.ts";
+import { findAlbumListens } from "../lib/stats/albums.ts";
 import { wholeHistory } from "../lib/stats/period.ts";
 import { albumStreams, stream } from "../test/fixtures.ts";
 import { html, text } from "../test/render.tsx";
@@ -21,6 +22,7 @@ const card = (what: What, each: Each, dates = null as null | typeof period) => (
   <TopEach
     history={history}
     streams={history.streams}
+    albumListens={[]}
     period={period}
     dates={dates}
     what={what}
@@ -41,12 +43,15 @@ describe("TopEach", () => {
     );
   });
 
-  it("has each month's top albums by time", () => {
+  it("has each month's top albums by full listens", () => {
+    const tracks = ["A", "B", "C", "D", "E"];
     const history = buildHistory(
       [
-        ...albumStreams("2025-01-06 10:00", ["A", "B"]),
-        ...albumStreams("2025-01-07 10:00", ["C"], { album: "Sundials" }),
-        stream("2025-01-08 10:00", "D", "Jo Example"),
+        ...albumStreams("2025-01-06 10:00", tracks),
+        ...albumStreams("2025-01-07 10:00", tracks, { album: "Sundials" }),
+        ...albumStreams("2025-01-08 10:00", tracks),
+        // Not in full
+        ...albumStreams("2025-01-09 10:00", ["A"], { album: "Sundials" }),
       ],
       [],
     );
@@ -54,6 +59,7 @@ describe("TopEach", () => {
       <TopEach
         history={history}
         streams={history.streams}
+        albumListens={findAlbumListens(history)}
         period={wholeHistory(history)}
         dates={null}
         what="albums"
@@ -62,8 +68,8 @@ describe("TopEach", () => {
       />
     );
     expect(text(albums)).toContain(
-      "Top albums each month The 5 you listened to most, newest month first. Months Weeks " +
-        "Jan 2025 12 min · partly covered 1 Night Shift 6 min · The Test Pilots 2 Sundials 3 min · The Test Pilots",
+      "Top albums each month The 5 you listened to in full most often, newest month first. Months Weeks " +
+        "Jan 2025 3 album listens · partly covered 1 Night Shift 2 listens · The Test Pilots 2 Sundials 1 listen · The Test Pilots",
     );
     expect(html(albums)).toContain('href="#/album/thetestpilots/nightshift"');
   });

@@ -98,17 +98,15 @@ describe("Overview", () => {
       expect(words).toContain(
         "Album listens 1 at least 80% in one sitting Different albums 1 Share 50% of your listening",
       );
-      expect(words).toContain(
-        "Most listened to in full By how many times you listened to all or most of them in one sitting. 1 Night Shift · The Test Pilots 1",
-      );
     });
 
-    it("ranks albums by time, in full or not", () => {
-      const words = extended(rows.slice(0, 3));
+    it("ranks albums by times listened to in full", () => {
+      const words = extended(rows);
       expect(words).toContain(
-        "Top albums By time listened, in full or not. Singles count towards the album they're on. 1 Night Shift · The Test Pilots 0.1 h",
+        "Top albums By how many times you listened to all or most of them in one sitting. 1 Night Shift · The Test Pilots 1",
       );
       expect(words).toContain("Top albums each month");
+      expect(extended(rows.slice(1))).not.toContain("Top albums");
       // Account data doesn't name albums
       expect(overview(older)).not.toContain("Top albums");
     });
