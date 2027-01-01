@@ -21,6 +21,7 @@ function card(...files: Parameters<typeof loadExports>[0]) {
       onRemoveFile={() => {}}
       reading={null}
       notice={null}
+      synced={false}
     />
   );
 }

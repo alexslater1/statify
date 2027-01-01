@@ -1,0 +1,33 @@
+.form {
+  display: grid;
+  gap: 16px;
+  max-width: 360px;
+}
+
+.form label {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+}
+
+/* 16px text, as anything smaller would make iPhones zoom in */
+.form input {
+  width: 100%;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.form [role="alert"] {
+  margin: 0;
+}
+
+.form .button {
+  justify-content: center;
+  height: 44px;
+}

@@ -11,7 +11,7 @@ import type { Overlap } from "../lib/spotify/merge.ts";
 import "../styles/button.css";
 import "../styles/exports-card.css";
 
-type ExportsCardProps = Pick<Exports, "reading" | "notice"> & {
+type ExportsCardProps = Pick<Exports, "reading" | "notice" | "synced"> & {
   /** Oldest first. */
   exports: Export[];
   overlaps: Overlap[];
@@ -29,11 +29,12 @@ export function ExportsCard({
   onRemoveFile,
   reading,
   notice,
+  synced,
 }: ExportsCardProps) {
   return (
     <Card
       title="Exports"
-      sub="Where two overlap, the extended history is used, or else the newer one."
+      sub={`Where two overlap, the extended history is used, or else the newer one.${synced ? " Anything you add or remove here changes on your other devices too." : ""}`}
     >
       <ul className="export-list">
         {exports.map((ex) => (

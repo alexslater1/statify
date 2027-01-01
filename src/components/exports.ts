@@ -5,7 +5,7 @@ import {
   readHistoryFiles,
   type PickedFile,
 } from "../lib/input.ts";
-import { addExports, openSaved } from "../lib/saved.ts";
+import { addExports, openSaved, type SavedExport } from "../lib/saved.ts";
 import { withoutFile, type Export } from "../lib/spotify/exports.ts";
 import {
   forgetExports,
@@ -33,17 +33,25 @@ export interface Exports {
    * its last file.
    */
   removeFile(name: string, fileName: string): void;
+  /** Whether changes here reach the owner's other devices. */
+  synced: boolean;
+  /** Goes up each time a change has been kept in this browser. */
+  changes: number;
+  /** Shows what's in this browser's storage, after syncing has changed it. */
+  reopen(): Promise<void>;
 }
 
 /**
  * The exports the user has added, kept in this browser so they're still there
  * next time. Adds happen one at a time: files chosen while others are being
- * read, or before the saved exports are open, are ignored.
+ * read, or before the saved exports are open, are ignored. With `synced`,
+ * exports removed here are removed from the owner's account too.
  */
-export function useExports(): Exports {
+export function useExports(synced: boolean): Exports {
   const [exports, setExports] = useState<Export[] | null>(null);
   const [reading, setReading] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [changes, setChanges] = useState(0);
   // Read by adds after they've waited for files, so they see any removals
   const current = useRef<Export[]>([]);
   const busy = useRef(true);
@@ -53,28 +61,45 @@ export function useExports(): Exports {
     setExports(next);
   }, []);
 
+  const showSaved = useCallback(
+    (saved: SavedExport[]) => {
+      const { exports, broken } = openSaved(saved);
+      show(exports);
+      if (broken.length === 0) return;
+      forgetExports(broken).catch(() => {});
+      const them = broken.length === 1 ? "it" : "them";
+      setNotice({
+        error: true,
+        text: `Couldn't open ${formatList(broken)} from this browser's storage, so Statify removed ${them}. You can add ${them} again.`,
+      });
+    },
+    [show],
+  );
+
   useEffect(() => {
     let open = true;
     savedExports()
       .catch(() => [])
       .then((saved) => {
         if (!open) return;
-        const { exports, broken } = openSaved(saved);
-        show(exports);
+        showSaved(saved);
         busy.current = false;
-        if (broken.length > 0) {
-          forgetExports(broken).catch(() => {});
-          const them = broken.length === 1 ? "it" : "them";
-          setNotice({
-            error: true,
-            text: `Couldn't open ${formatList(broken)} from this browser's storage, so Statify removed ${them}. You can add ${them} again.`,
-          });
-        }
       });
     return () => {
       open = false;
     };
-  }, [show]);
+  }, [showSaved]);
+
+  const reopen = useCallback(async () => {
+    let saved: SavedExport[];
+    let before: Export[];
+    do {
+      before = current.current;
+      saved = await savedExports();
+      // Something added or removed meanwhile might not be in what was read
+    } while (current.current !== before);
+    showSaved(saved);
+  }, [showSaved]);
 
   const add = useCallback(
     async (picked: PickedFile[]) => {
@@ -135,6 +160,7 @@ export function useExports(): Exports {
       } finally {
         busy.current = false;
         setReading(null);
+        setChanges((n) => n + 1);
       }
     },
     [show],
@@ -144,14 +170,16 @@ export function useExports(): Exports {
     (name: string) => {
       show(current.current.filter((ex) => ex.name !== name));
       setNotice({ error: false, text: `Removed ${name}.` });
-      forgetExports([name]).catch(() =>
-        setNotice({
-          error: true,
-          text: `Removed ${name}, but couldn't delete it from this browser's storage, so it'll be back next time.`,
-        }),
+      forgetExports([name], synced).then(
+        () => setChanges((n) => n + 1),
+        () =>
+          setNotice({
+            error: true,
+            text: `Removed ${name}, but couldn't delete it from this browser's storage, so it'll be back next time.`,
+          }),
       );
     },
-    [show],
+    [show, synced],
   );
 
   const removeFile = useCallback(
@@ -171,15 +199,30 @@ export function useExports(): Exports {
           : `Removed ${file}, the last file in ${name}, so the export is gone too.`,
       });
       // Without its last file, the whole export goes
-      (rest ? forgetFile(name, file) : forgetExports([name])).catch(() =>
-        setNotice({
-          error: true,
-          text: `Removed ${file} from ${name}, but couldn't delete it from this browser's storage, so it'll be back next time.`,
-        }),
+      (rest
+        ? forgetFile(name, file, synced)
+        : forgetExports([name], synced)
+      ).then(
+        () => setChanges((n) => n + 1),
+        () =>
+          setNotice({
+            error: true,
+            text: `Removed ${file} from ${name}, but couldn't delete it from this browser's storage, so it'll be back next time.`,
+          }),
       );
     },
-    [show],
+    [show, synced],
   );
 
-  return { exports, reading, notice, add, remove, removeFile };
+  return {
+    exports,
+    reading,
+    notice,
+    add,
+    remove,
+    removeFile,
+    synced,
+    changes,
+    reopen,
+  };
 }

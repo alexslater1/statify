@@ -31,6 +31,7 @@ function overviewOf(dates: Period | null, files: Files) {
       onRemoveFile={() => {}}
       reading={null}
       notice={null}
+      synced={false}
     />,
   );
 }

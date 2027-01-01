@@ -1,5 +1,5 @@
 # Personal Spotify streaming data
-data/
+/data/
 
 # Listening stats from the old Python script
 output/
@@ -7,3 +7,8 @@ output/
 # Node
 node_modules/
 dist/
+.env
+
+# Local database
+supabase/.temp/
+supabase/.branches/

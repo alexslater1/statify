@@ -19,6 +19,27 @@
   text-decoration: none;
 }
 
+.bar-end {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.account {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account:hover {
+  color: var(--ink);
+}
+
 .brand img {
   width: 22px;
   height: 22px;

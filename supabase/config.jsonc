@@ -1,0 +1,27 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "statify",
+
+  "api": {
+    "schemas": ["public", "statify"],
+  },
+
+  "db": {
+    // The tables come from db/migrations, which dbmate runs after this starts.
+    // The API won't start without its schema, so that's made here.
+    "migrations": { "enabled": false },
+    "seed": { "sql_paths": ["./schema.sql"] },
+  },
+
+  "auth": {
+    "enable_signup": false,
+  },
+
+  // Statify only needs the database, its API and login
+  "analytics": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "realtime": { "enabled": false },
+  "storage": { "enabled": false },
+  "studio": { "enabled": false },
+}

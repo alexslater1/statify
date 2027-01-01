@@ -1,6 +1,6 @@
 # Statify
 
-Stats from your Spotify listening history, in a web app that runs entirely in your browser.
+Stats from your Spotify listening history, in a web app that runs in your browser.
 
 **Use it at [alexslater1.github.io/statify](https://alexslater1.github.io/statify/).**
 
@@ -36,7 +36,16 @@ Drop the `.zip` Spotify sends you, the folder it unzips to, or its streaming his
 
 ## Your privacy
 
-Nothing is uploaded. Only the music streaming history files are read, not the rest of the export, and they're kept in your browser's storage (IndexedDB) so they're still there next time. From the extended history, only each stream's time, track, artist, album, Spotify ID, length and whether shuffle was on are kept, not details like IP addresses or devices. Remove an export, or one of its files, from the page to delete it.
+Nothing is uploaded, unless you're me and logged in (see below). Only the music streaming history files are read, not the rest of the export, and they're kept in your browser's storage (IndexedDB) so they're still there next time. From the extended history, only each stream's time, track, artist, album, Spotify ID, length and whether shuffle was on are kept, not details like IP addresses or devices. Remove an export, or one of its files, from the page to delete it.
+
+## Syncing
+
+I can log in, and then my exports are the same on all my devices. Nobody else can sign up, so everyone else's stay in their browser.
+
+- What's uploaded is what the browser keeps, so no IP addresses or devices. Only my account can read it.
+- Each device keeps its own copy, and syncs when Statify opens and after each change. If two devices change the same export, the last one to sync wins.
+- Two different exports with the same name are both kept, and one gets a new name.
+- Logging out leaves the exports in that browser. Removing one while logged out only removes it there, until I log in again.
 
 ## How it counts
 
@@ -73,6 +82,8 @@ npm install    # once
 npm run dev    # then open http://localhost:5173
 ```
 
+This is enough for everything except logging in, which needs the local database below.
+
 | Command | What it does |
 |---|---|
 | `npm test` | Runs the tests with Vitest |
@@ -80,6 +91,23 @@ npm run dev    # then open http://localhost:5173
 | `npm run format` | Formats the code with Prettier |
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm run build` | Checks types and builds the site into `dist/` |
+
+### Local database
+
+Synced exports are kept in a Postgres database on [Supabase](https://supabase.com/). You can run an empty copy. It needs [Docker](https://docs.docker.com/get-started/get-docker/).
+
+```
+npx supabase start    # the first time downloads a few images
+npm run db:migrate    # makes the tables
+npm run db:seed       # adds an account to log in with
+npx supabase stop     # when you're done
+```
+
+Then copy `.env.example` to `.env` and fill it in. `npx supabase status` shows the address (the API URL) and the publishable key. The account is `owner@example.com`, with the password `password`. It only exists in the local database.
+
+The tables are in `db/migrations/`. Only an account marked as the owner can read or change them. `db/access.test.ts` checks that with `npm test`, which doesn't need Docker.
+
+## Publishing
 
 Every push to `main` that passes the checks is published to GitHub Pages by `.github/workflows/ci.yml`.
 

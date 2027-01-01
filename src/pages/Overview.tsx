@@ -44,7 +44,7 @@ import type { View } from "./view.ts";
 import "../styles/overview.css";
 
 type OverviewProps = View &
-  Pick<Exports, "reading" | "notice"> & {
+  Pick<Exports, "reading" | "notice" | "synced"> & {
     exports: Export[];
     onAdd: Exports["add"];
     onRemove: Exports["remove"];

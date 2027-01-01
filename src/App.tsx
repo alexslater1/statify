@@ -2,15 +2,20 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { DateFilter } from "./components/DateFilter.tsx";
 import { useExports } from "./components/exports.ts";
 import { FileDrop } from "./components/FileDrop.tsx";
+import { SyncStatus } from "./components/SyncStatus.tsx";
 import { useTooltipControl } from "./components/tooltip.ts";
 import { TooltipProvider } from "./components/TooltipProvider.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { useHash } from "./components/useHash.ts";
+import { account } from "./data/exports.ts";
+import { useOwner } from "./data/useOwner.ts";
+import { useSync } from "./data/useSync.ts";
 import { buildLibrary } from "./lib/library.ts";
 import { datesQuery, homeHref, pagePath, parseRoute } from "./lib/route.ts";
 import { periodIn } from "./lib/stats/dates.ts";
 import { AlbumPage } from "./pages/AlbumPage.tsx";
 import { ArtistPage } from "./pages/ArtistPage.tsx";
+import { Login } from "./pages/Login.tsx";
 import { Overview } from "./pages/Overview.tsx";
 import { SongPage } from "./pages/SongPage.tsx";
 import { Welcome } from "./pages/Welcome.tsx";
@@ -24,13 +29,31 @@ export default function App() {
 }
 
 function Site() {
-  const { exports, reading, notice, add, remove, removeFile } = useExports();
+  const owner = useOwner();
+  const {
+    exports,
+    reading,
+    notice,
+    add,
+    remove,
+    removeFile,
+    synced,
+    changes,
+    reopen,
+  } = useExports(owner === true);
+  const { state: syncState, retry } = useSync(
+    account,
+    synced && exports !== null,
+    changes,
+    reopen,
+  );
   const library = useMemo(
     () => (exports?.length ? buildLibrary(exports) : null),
     [exports],
   );
   const hash = useHash();
   const path = pagePath(hash);
+  const loggingIn = path === "#/login" && !owner;
   const route = useMemo(() => parseRoute(hash), [hash]);
   const { dates } = route;
   const period = useMemo(
@@ -62,6 +85,11 @@ function Site() {
     document.title = title;
   }, [title]);
 
+  useEffect(() => {
+    // Replaced, so the back button doesn't return to the login screen
+    if (owner && path === "#/login") window.location.replace("#/");
+  }, [owner, path]);
+
   // What was clicked is gone on the new page, so its tooltip goes too, and
   // the keyboard and screen readers start from the top
   const main = useRef<HTMLElement>(null);
@@ -92,7 +120,7 @@ function Site() {
 
   return (
     <>
-      <TopBar history={library?.history ?? null} dates={dates} />
+      <TopBar history={library?.history ?? null} dates={dates} owner={owner} />
       <FileDrop
         onDrop={(picked) => {
           // The overview says how adding them goes
@@ -101,10 +129,20 @@ function Site() {
         }}
       />
       <main ref={main} tabIndex={-1}>
-        {exports === null ? (
+        {!loggingIn && syncState && (
+          <SyncStatus state={syncState} onRetry={retry} />
+        )}
+        {loggingIn ? (
+          <Login />
+        ) : exports === null ? (
           <p className="lede opening">Opening your data…</p>
         ) : view === null ? (
-          <Welcome onAdd={add} reading={reading} notice={notice} />
+          <Welcome
+            onAdd={add}
+            reading={reading}
+            notice={notice}
+            synced={synced}
+          />
         ) : route.page === "artist" ? (
           <ArtistPage key={path} {...view} artist={artist} />
         ) : route.page === "song" ? (
@@ -120,6 +158,7 @@ function Site() {
             onRemoveFile={removeFile}
             reading={reading}
             notice={notice}
+            synced={synced}
           />
         )}
       </main>

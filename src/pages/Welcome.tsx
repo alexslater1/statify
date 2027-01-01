@@ -4,18 +4,20 @@ import type { Exports } from "../components/exports.ts";
 import { PrivacySettingsLink } from "../components/PrivacySettingsLink.tsx";
 import "../styles/welcome.css";
 
-type WelcomeProps = Pick<Exports, "reading" | "notice"> & {
+type WelcomeProps = Pick<Exports, "reading" | "notice" | "synced"> & {
   onAdd: Exports["add"];
 };
 
 /** What the app shows before any data is added. */
-export function Welcome({ onAdd, reading, notice }: WelcomeProps) {
+export function Welcome({ onAdd, reading, notice, synced }: WelcomeProps) {
   return (
     <>
       <h1>Stats from your Spotify listening history</h1>
       <p className="lede">
-        Add your Spotify data export to see what you've been listening to. It
-        never leaves this device.
+        Add your Spotify data export to see what you've been listening to.{" "}
+        {synced
+          ? "It'll be on every device you log in on."
+          : "It never leaves this device."}
       </p>
       <section className="drop-zone" aria-labelledby="drop-zone-title">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -53,12 +55,20 @@ export function Welcome({ onAdd, reading, notice }: WelcomeProps) {
             they overlap, and account data fills in anything newer.
           </p>
         </Card>
-        <Card title="Your data stays here">
-          <p>
-            Statify runs entirely in your browser. Nothing is uploaded: your
-            files are read on this device and kept in this browser, so they're
-            still here next time.
-          </p>
+        <Card title={synced ? "Your data syncs" : "Your data stays here"}>
+          {synced ? (
+            <p>
+              You're logged in, so your listening history is saved to your
+              account, which only you can read. Your files are still read on
+              this device.
+            </p>
+          ) : (
+            <p>
+              Statify runs entirely in your browser. Nothing is uploaded: your
+              files are read on this device and kept in this browser, so they're
+              still here next time.
+            </p>
+          )}
           <p>
             Only the music streaming history is read, not the rest of the
             export, like payment details or searches, and only what you played
