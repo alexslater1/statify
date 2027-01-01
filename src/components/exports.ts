@@ -86,7 +86,8 @@ export function useExports(): Exports {
       try {
         const files = await readHistoryFiles(picked);
         const added = addExports(current.current, files);
-        if (added.exports.length === 0) {
+        const changed = [...added.exports, ...added.updated];
+        if (changed.length === 0) {
           setNotice(
             added.duplicates > 0
               ? {
@@ -100,8 +101,17 @@ export function useExports(): Exports {
           );
           return;
         }
-        show([...current.current, ...added.exports]);
-        let text = `Added ${countOf(added.exports.length, "export")} from ${what}`;
+        const updated = new Map(added.updated.map((ex) => [ex.name, ex]));
+        show([
+          ...current.current.map((ex) => updated.get(ex.name) ?? ex),
+          ...added.exports,
+        ]);
+        const names = formatList(added.updated.map((ex) => ex.name));
+        let text =
+          added.exports.length === 0
+            ? `Updated ${names} from ${what}`
+            : `Added ${countOf(added.exports.length, "export")} from ${what}`;
+        if (added.exports.length > 0 && names) text += `, and updated ${names}`;
         if (added.duplicates > 0) {
           text += `. ${countOf(added.duplicates, "other")} ${added.duplicates === 1 ? "was" : "were"} already added`;
         }
@@ -109,7 +119,7 @@ export function useExports(): Exports {
           await saveExports(added.saved);
           setNotice({ error: false, text: `${text}.` });
         } catch {
-          const them = added.exports.length === 1 ? "it" : "them";
+          const them = changed.length === 1 ? "it" : "them";
           setNotice({
             error: true,
             text: `${text}, but couldn't keep ${them} in this browser, so you'll need to add ${them} again next time.`,

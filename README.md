@@ -34,7 +34,7 @@ Drop the `.zip` Spotify sends you, the folder it unzips to, or its streaming his
 
 ## Your privacy
 
-Nothing is uploaded. Only the music streaming history files are read, not the rest of the export, and they're kept in your browser's storage (IndexedDB) so they're still there next time. From the extended history, only each stream's time, track, artist, album, Spotify ID and length are kept, not details like IP addresses or devices. Remove an export, or one of its files, from the page to delete it.
+Nothing is uploaded. Only the music streaming history files are read, not the rest of the export, and they're kept in your browser's storage (IndexedDB) so they're still there next time. From the extended history, only each stream's time, track, artist, album, Spotify ID, length and whether shuffle was on are kept, not details like IP addresses or devices. Remove an export, or one of its files, from the page to delete it.
 
 ## How it counts
 

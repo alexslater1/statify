@@ -117,6 +117,33 @@ describe("addExports", () => {
     expect(added.duplicates).toBe(1);
   });
 
+  it("updates an export saved without whether shuffle was on", () => {
+    const rows = dailyExtended("2025-01-01", "2025-01-31");
+    const file = (folder: string, shuffle?: boolean) =>
+      extendedFile(
+        folder,
+        "Audio_2025",
+        rows.map((row) => ({ ...row, shuffle })),
+      );
+    const before = addExports([], [file("old"), ...older]).exports;
+    const added = addExports(before, [file("new", true), ...older]);
+    expect(added.exports).toEqual([]);
+    expect(added.duplicates).toBe(1);
+    expect(added.updated.map((ex) => ex.name)).toEqual(["old"]);
+    expect(added.updated[0].records[0].shuffle).toBe(true);
+    expect(added.saved).toEqual([{ name: "old", files: [file("old", true)] }]);
+    expect(openSaved(added.saved).exports).toEqual(added.updated);
+
+    // Once it's known, adding either again changes nothing
+    const again = addExports(added.updated, [file("old"), file("new", true)]);
+    expect(again).toEqual({
+      exports: [],
+      updated: [],
+      saved: [],
+      duplicates: 2,
+    });
+  });
+
   it("adds an export that differs by one stream", () => {
     const current = addExports(
       [],

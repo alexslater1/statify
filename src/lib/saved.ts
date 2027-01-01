@@ -15,24 +15,52 @@ export interface SavedExport {
 /** What some added files held. */
 export interface Added {
   exports: Export[]; // the new ones, each with a name of its own
-  saved: SavedExport[]; // the same, to keep
+  /**
+   * Exports already added that the files hold in more detail, to go in place
+   * of those with the same names.
+   */
+  updated: Export[];
+  saved: SavedExport[]; // the new and updated ones, to keep
   duplicates: number; // exports already added, so left out
 }
 
 /**
  * The exports in `files` that aren't in `current` yet. Each is named after
  * its folder, or if it wasn't in one, the month it ends ("Nov 2025 export" or
- * "Nov 2025 extended history"), which is about when it was requested. " (2)" and so on is added if the name
- * is taken. Throws if a history file is malformed, so nothing is added from a
- * broken export.
+ * "Nov 2025 extended history"), which is about when it was requested. " (2)"
+ * and so on is added if the name is taken. Throws if a history file is
+ * malformed, so nothing is added from a broken export.
+ *
+ * An export that's already added updates the one there if that was saved
+ * before Statify kept whether shuffle was on.
  */
 export function addExports(current: Export[], files: InputFile[]): Added {
   const known = [...current];
   const names = new Set(current.map((ex) => ex.name));
-  const added: Added = { exports: [], saved: [], duplicates: 0 };
+  const added: Added = { exports: [], updated: [], saved: [], duplicates: 0 };
+  const keep = (found: Export, name: string) =>
+    added.saved.push({
+      name,
+      files: files.flatMap(({ path, text }) => {
+        const { folder, fileName } = splitPath(path);
+        return folder === found.name &&
+          historyFile(fileName)?.extended === found.extended
+          ? [{ path: `${name}/${fileName}`, text }]
+          : [];
+      }),
+    });
   for (const found of loadExports(files)) {
-    if (known.some((ex) => sameStreams(ex, found))) {
-      added.duplicates++;
+    const same = known.findIndex((ex) => sameStreams(ex, found));
+    if (same >= 0) {
+      const { name } = known[same];
+      if (lacksShuffle(known[same]) && !lacksShuffle(found)) {
+        const ex = { ...found, name };
+        known[same] = ex;
+        added.updated.push(ex);
+        keep(found, name);
+      } else {
+        added.duplicates++;
+      }
       continue;
     }
     const month = formatMonth(toLocal(found.to).day.slice(0, 7));
@@ -45,18 +73,17 @@ export function addExports(current: Export[], files: InputFile[]): Added {
     names.add(name);
     known.push(ex);
     added.exports.push(ex);
-    added.saved.push({
-      name,
-      files: files.flatMap(({ path, text }) => {
-        const { folder, fileName } = splitPath(path);
-        return folder === found.name &&
-          historyFile(fileName)?.extended === found.extended
-          ? [{ path: `${name}/${fileName}`, text }]
-          : [];
-      }),
-    });
+    keep(found, name);
   }
   return added;
+}
+
+/**
+ * Whether it's extended history saved before Statify kept whether shuffle was
+ * on. Adding the same export again fills it in.
+ */
+export function lacksShuffle({ extended, records }: Export): boolean {
+  return extended && records.some((r) => typeof r.shuffle !== "boolean");
 }
 
 /**

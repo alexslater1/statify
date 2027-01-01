@@ -261,7 +261,7 @@ describe("loadExports with extended history", () => {
       "Streaming_History_Audio_2025_1.json",
       "Streaming_History_Video_2025.json",
     ]);
-    expect(ex.records).toEqual([
+    expect(ex.records).toMatchObject([
       ...daily("2024-12-01", "2025-02-28"),
       ...daily("2025-01-15", "2025-01-15", "Sundial"),
     ]);

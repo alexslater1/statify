@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { extendedRow, podcastRow, stream } from "../../test/fixtures.ts";
+import {
+  extendedRow,
+  extendedStream,
+  podcastRow,
+  stream,
+} from "../../test/fixtures.ts";
 import {
   compactHistoryFile,
   compareHistoryFiles,
@@ -161,7 +166,22 @@ describe("parseHistoryFile with extended history", () => {
   it("reads each music stream, ending at the minute", () => {
     expect(
       parse([extendedRow("2025-03-01T09:15:59Z", "Sundial", "Jo Example", 5)]),
-    ).toEqual([stream("2025-03-01 09:15", "Sundial", "Jo Example", 5)]);
+    ).toEqual([extendedStream("2025-03-01 09:15", "Sundial", "Jo Example", 5)]);
+  });
+
+  it("reads the album and whether shuffle was on, if it says", () => {
+    const row = extendedRow("2025-03-01T09:15:00Z");
+    const [shuffled, unknown] = parse([
+      { ...row, shuffle: true },
+      {
+        ...row,
+        ts: "2025-03-01T09:20:00Z",
+        master_metadata_album_album_name: null,
+        shuffle: undefined,
+      },
+    ]);
+    expect(shuffled).toMatchObject({ album: "Night Shift", shuffle: true });
+    expect(unknown).toMatchObject({ album: null, shuffle: null });
   });
 
   it("leaves out podcasts and audiobooks", () => {
@@ -175,7 +195,7 @@ describe("parseHistoryFile with extended history", () => {
           audiobook_title: "A Test Book",
         },
       ]),
-    ).toEqual([stream("2025-03-01 09:15")]);
+    ).toEqual([extendedStream("2025-03-01 09:15")]);
   });
 
   it("leaves out streams with no artist", () => {
@@ -193,7 +213,17 @@ describe("parseHistoryFile with extended history", () => {
     const row = extendedRow("2025-03-01T09:15:10Z");
     expect(
       parse([row, { ...row }, { ...row, ts: "2025-03-01T09:15:40Z" }]),
-    ).toEqual([stream("2025-03-01 09:15"), stream("2025-03-01 09:15")]);
+    ).toEqual([
+      extendedStream("2025-03-01 09:15"),
+      extendedStream("2025-03-01 09:15"),
+    ]);
+  });
+
+  it("leaves out repeats that only differ in shuffle", () => {
+    const row = extendedRow("2025-03-01T09:15:10Z");
+    expect(parse([row, { ...row, shuffle: true }])).toEqual([
+      extendedStream("2025-03-01 09:15"),
+    ]);
   });
 
   it("reads music video history the same way", () => {
@@ -202,7 +232,7 @@ describe("parseHistoryFile with extended history", () => {
         "export/Streaming_History_Video_2025.json",
         JSON.stringify([extendedRow("2025-03-01T09:15:00Z")]),
       ),
-    ).toEqual([stream("2025-03-01 09:15")]);
+    ).toEqual([extendedStream("2025-03-01 09:15")]);
   });
 
   it.each([
@@ -222,6 +252,10 @@ describe("parseHistoryFile with extended history", () => {
         },
       ],
     ],
+    [
+      "shuffle as text",
+      [{ ...extendedRow("2025-03-01T09:15:00Z"), shuffle: "true" }],
+    ],
     ["a stream that isn't an object", [null]],
   ])("rejects %s", (_, data) => {
     expect(() => parse(data)).toThrow(
@@ -240,6 +274,7 @@ describe("compactHistoryFile", () => {
       ...extendedRow("2025-03-01T09:20:00Z", "Sundial"),
       master_metadata_album_album_name: null,
       spotify_track_uri: undefined,
+      shuffle: undefined,
     },
   ];
   const text = JSON.stringify(rows);
@@ -253,6 +288,7 @@ describe("compactHistoryFile", () => {
         master_metadata_album_album_name: "Night Shift",
         spotify_track_uri: "spotify:track:0000000000000000000000",
         ms_played: 180_000,
+        shuffle: false,
       },
       {
         ts: "2025-03-01T09:20:00Z",
@@ -261,6 +297,7 @@ describe("compactHistoryFile", () => {
         master_metadata_album_album_name: null,
         spotify_track_uri: null,
         ms_played: 180_000,
+        shuffle: null,
       },
     ]);
   });

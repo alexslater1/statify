@@ -13,6 +13,14 @@ export function stream(
   return { endTime, artistName, trackName, msPlayed };
 }
 
+/** What an extendedRow at `endTime` is read as. */
+export function extendedStream(
+  endTime: string,
+  ...rest: [trackName?: string, artistName?: string, msPlayed?: number]
+): StreamRecord {
+  return { ...stream(endTime, ...rest), album: "Night Shift", shuffle: false };
+}
+
 /** A stream at noon UTC each day from `first` to `last` ("YYYY-MM-DD"). */
 export function daily(
   first: string,

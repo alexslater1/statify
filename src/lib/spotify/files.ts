@@ -7,6 +7,13 @@ export interface StreamRecord {
   artistName: string;
   trackName: string;
   msPlayed: number;
+  /** Only extended history says. null if it doesn't for this stream. */
+  album?: string | null;
+  /**
+   * Whether shuffle was on. Only extended history says, and it's null in
+   * history that Statify saved before it kept this.
+   */
+  shuffle?: boolean | null;
 }
 
 /**
@@ -105,6 +112,8 @@ export function parseHistoryFile(path: string, text: string): StreamRecord[] {
       artistName: row.master_metadata_album_artist_name,
       trackName: row.master_metadata_track_name,
       msPlayed: row.ms_played,
+      album: row.master_metadata_album_album_name,
+      shuffle: row.shuffle,
     }));
   }
   return listIn(path, text).map((item: unknown, i) => {
@@ -118,8 +127,9 @@ export function parseHistoryFile(path: string, text: string): StreamRecord[] {
  * A streaming history file cut down to what Statify keeps. An extended one
  * holds things like IP addresses and devices, and is mostly podcasts for some
  * people, so only music streams are kept, with their time, track, artist,
- * album, Spotify ID and length. It's still a valid file of its kind. Account
- * data files are small and hold nothing else, so they're kept as they are.
+ * album, Spotify ID, length and whether shuffle was on. It's still a valid
+ * file of its kind. Account data files are small and hold nothing else, so
+ * they're kept as they are.
  */
 export function compactHistoryFile(path: string, text: string): string {
   return historyFile(splitPath(path).fileName)?.extended
@@ -151,6 +161,7 @@ interface ExtendedRow {
   master_metadata_album_album_name: string | null;
   spotify_track_uri: string | null;
   ms_played: number;
+  shuffle: boolean | null;
 }
 
 /**
@@ -164,7 +175,7 @@ function extendedRows(path: string, text: string): ExtendedRow[] {
   listIn(path, text).forEach((item: unknown, i) => {
     if (typeof item !== "object" || item === null) throw malformed(path, i);
     const fields = item as Record<string, unknown>;
-    const { ts, ms_played } = fields;
+    const { ts, ms_played, shuffle = null } = fields;
     const track = optionalText(fields.master_metadata_track_name);
     const artist = optionalText(fields.master_metadata_album_artist_name);
     const album = optionalText(fields.master_metadata_album_album_name);
@@ -174,6 +185,7 @@ function extendedRows(path: string, text: string): ExtendedRow[] {
       !TS.test(ts) ||
       typeof ms_played !== "number" ||
       !Number.isFinite(ms_played) ||
+      (shuffle !== null && typeof shuffle !== "boolean") ||
       track === undefined ||
       artist === undefined ||
       album === undefined ||
@@ -182,7 +194,7 @@ function extendedRows(path: string, text: string): ExtendedRow[] {
       throw malformed(path, i);
     }
     if (track === null || artist === null) return;
-    const row: ExtendedRow = {
+    const row = {
       ts,
       master_metadata_track_name: track,
       master_metadata_album_artist_name: artist,
@@ -190,10 +202,11 @@ function extendedRows(path: string, text: string): ExtendedRow[] {
       spotify_track_uri: uri,
       ms_played,
     };
+    // Without shuffle, since some repeats differ in it
     const key = JSON.stringify(row);
     if (seen.has(key)) return;
     seen.add(key);
-    rows.push(row);
+    rows.push({ ...row, shuffle });
   });
   return rows;
 }
