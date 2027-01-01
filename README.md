@@ -57,6 +57,11 @@ I can log in, and then my exports are the same on all my devices. Nobody else ca
 - Editions like "(Deluxe Edition)" count as the same album. You don't need to hear the extra tracks if you've also played the standard edition through.
 - Albums with fewer than 5 tracks you've played aren't counted.
 
+**Singles.** Spotify gives each single as an album of its own. A single's plays count towards the album or EP it's on, or towards no album if you haven't played one it's on.
+
+- Spotify doesn't say what's a single, so it's worked out from the songs you've played. It's named after one of them, and either has nothing else but versions of that song, or has up to 3 songs and its title song is also on a bigger release.
+- An album you've only played the title track of looks like a single, so it isn't shown.
+
 **Several exports.** Exports often overlap. Where they do, the extended history is used, or else the newer export. Dropping duplicates isn't enough, because Spotify renames some tracks between exports. Below the charts, the page shows each export's dates and files and where they overlap. It warns you if:
 
 - two exports disagree about the same stretch of time

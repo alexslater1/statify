@@ -81,6 +81,25 @@ export function albumTitle(album: string): string {
   );
 }
 
+// Words in a title that a single wouldn't have
+const LONGER = new RegExp(
+  wholeWords("ep|lp|deluxe|expanded|edition|reissue|anniversary|mixtape"),
+  "iu",
+);
+
+/** Whether a release's title says it's an EP or album: "Sundial - EP". */
+export function isNamedAlbum(album: string): boolean {
+  return LONGER.test(album);
+}
+
+/**
+ * A matchKey without any tags, even for a different recording, so a single and
+ * each version of its song match: "Sundial (feat. X)", "Sundial - Live".
+ */
+export function stemKey(name: string): string {
+  return matchKey(withoutTags(name.replace(FEAT, ""), () => true) || name);
+}
+
 /**
  * A loose form of a name for matching. It ignores case, accents, punctuation
  * and spaces, so "I've" and "I’ve", "Sun Dial (Nightshift)" and "Sundial -

@@ -1,5 +1,6 @@
 import { addDays, formatLocal, toLocal } from "./dates.ts";
-import { albumTitle, matchKey, songTitle } from "./names.ts";
+import { albumTitle, isNamedAlbum, matchKey, songTitle } from "./names.ts";
+import { foldSingles } from "./singles.ts";
 import type { Range } from "./spotify/exports.ts";
 import type { StreamRecord } from "./spotify/files.ts";
 import { hasKnownArtist } from "./spotify/merge.ts";
@@ -31,7 +32,10 @@ export interface Stream {
   artist: number;
   song: number;
   ms: number; // how long it played
-  /** null if the export doesn't say, like all account data. */
+  /**
+   * null if the export doesn't say, like all account data, or if it's a single
+   * that isn't on an album (see foldSingles).
+   */
   album: number | null;
   /** Which edition of the album, with an ID no other album's shares. */
   edition: number | null;
@@ -49,7 +53,7 @@ export interface History {
   streams: Stream[]; // oldest first
   artists: Artist[]; // indexed by ID
   songs: Song[]; // indexed by ID
-  albums: Album[]; // indexed by ID
+  albums: Album[]; // and EPs, but not singles; indexed by ID
   /** Stretches no export covers, as local "YYYY-MM-DD HH:MM". */
   gaps: Range[];
   /** Local days wholly inside a gap: "no data", not "no listening". */
@@ -60,8 +64,8 @@ export interface History {
  * Turns merged streams into a history: unknown artists dropped, times in local
  * time, and each song, album and artist matched across spellings and given an
  * ID. Songs and albums by different artists never match, even with the same
- * title. `gaps` are
- * from findGaps.
+ * title. Singles count as part of the album they're on. `gaps` are from
+ * findGaps.
  */
 export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
   const artists: Artist[] = [];
@@ -71,6 +75,7 @@ export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
   const songIds = new Map<string, number>(); // by artist ID and song key
   const albumIds = new Map<string, number>(); // by artist ID and album key
   const editionIds = new Map<string, number>(); // the same, for its full title
+  const notSingles = new Set<number>(); // album IDs
   const streams: Stream[] = [];
 
   const sorted = records
@@ -133,6 +138,7 @@ export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
         albums.push({ id: album, key: albumKey, title, artist });
       }
       albums[album].title = title;
+      if (isNamedAlbum(r.album)) notSingles.add(album);
       edition = editionIds.get(`${artist} ${editionKey}`) ?? editionIds.size;
       editionIds.set(`${artist} ${editionKey}`, edition);
     }
@@ -171,7 +177,7 @@ export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
     streams,
     artists,
     songs,
-    albums,
+    albums: foldSingles(streams, songs, albums, notSingles),
     gaps: localGaps,
     missingDays: [...new Set(missingDays)].sort(),
   };

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { albumTitle, matchKey, matchWords, songTitle } from "./names.ts";
+import {
+  albumTitle,
+  isNamedAlbum,
+  matchKey,
+  matchWords,
+  songTitle,
+  stemKey,
+} from "./names.ts";
 
 describe("songTitle", () => {
   it.each([
@@ -79,6 +86,30 @@ describe("songTitle", () => {
 
   it("keeps the whole title if nothing would be left", () => {
     expect(songTitle("(Remastered)")).toBe("(Remastered)");
+  });
+});
+
+describe("isNamedAlbum", () => {
+  it("is when the title says it's an EP or album", () => {
+    for (const title of ["Sundial - EP", "Sundial (Deluxe)", "The Sundial LP"])
+      expect(isNamedAlbum(title)).toBe(true);
+    for (const title of ["Sundial", "Sundial (Radio Edit)", "Epilogue"])
+      expect(isNamedAlbum(title)).toBe(false);
+  });
+});
+
+describe("stemKey", () => {
+  it("drops every tag, even for a different recording", () => {
+    for (const title of [
+      "Sundial",
+      "Sundial - Live",
+      "Sundial (feat. Jo) [Example Remix]",
+    ])
+      expect(stemKey(title)).toBe("sundial");
+  });
+
+  it("keeps a title that's all tag", () => {
+    expect(stemKey("(Interlude)")).toBe("interlude");
   });
 });
 
