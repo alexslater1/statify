@@ -2,6 +2,8 @@
 
 Stats from your Spotify listening history, in a web app that runs entirely in your browser.
 
+**Use it at [alexslater1.github.io/statify](https://alexslater1.github.io/statify/).**
+
 ## What it shows
 
 **Your listening**
@@ -48,7 +50,7 @@ Nothing is uploaded. Only the music streaming history files are read, not the re
 
 **Names.** Spotify sometimes lists the same song under different names, so songs and artists are matched ignoring case, accents, punctuation and quote styles. Tags that only relabel the same recording are dropped: "Let Down - Remastered", "Get Lucky (Radio Edit)" and "Icarus (with Tony Walsh)" count as "Let Down", "Get Lucky" and "Icarus". Live versions, remixes, demos and acoustic versions are different recordings, so they stay separate. Songs by different artists never merge, even with the same title. Each song is shown under its most recent spelling.
 
-## Run it
+## Run it yourself
 
 It needs [Node.js](https://nodejs.org/) 24. The easiest way to get it is with [nvm](https://github.com/nvm-sh/nvm):
 
@@ -70,5 +72,7 @@ npm run dev    # then open http://localhost:5173
 | `npm run format` | Formats the code with Prettier |
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm run build` | Checks types and builds the site into `dist/` |
+
+Every push to `main` that passes the checks is published to GitHub Pages by `.github/workflows/ci.yml`.
 
 `data/` is git-ignored, so you can keep your exports there without committing them.
