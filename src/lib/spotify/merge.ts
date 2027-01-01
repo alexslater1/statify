@@ -1,7 +1,10 @@
 import type { Export, Range } from "./exports.ts";
 import type { StreamRecord } from "./files.ts";
 
-/** A stretch two exports both cover, and how many streams each has in it. */
+/**
+ * A stretch two exports both cover, and how many streams each has in it,
+ * leaving out unknown artists.
+ */
 export interface Overlap extends Range {
   used: string; // the export whose streams are used there
   unused: string;
@@ -63,6 +66,14 @@ export function mergeExports(exports: Export[]): {
 }
 
 /**
+ * Whether a stream says who it's by. Account data lists some streams as
+ * "Unknown Artist", which extended history leaves out.
+ */
+export function hasKnownArtist({ artistName }: StreamRecord): boolean {
+  return artistName !== "Unknown Artist";
+}
+
+/**
  * Whether two exports disagree about an overlap by more than 10 streams or 2%,
  * which suggests one of them is incomplete.
  */
@@ -100,7 +111,9 @@ function coversAll(ex: Export, from: string, to: string): boolean {
 }
 
 function countBetween(records: StreamRecord[], from: string, to: string) {
-  return records.filter((r) => from <= r.endTime && r.endTime <= to).length;
+  return records.filter(
+    (r) => from <= r.endTime && r.endTime <= to && hasKnownArtist(r),
+  ).length;
 }
 
 function compare(a: string, b: string): number {

@@ -2,6 +2,7 @@ import { addDays, formatLocal, toLocal } from "./dates.ts";
 import { albumTitle, matchKey, songTitle } from "./names.ts";
 import type { Range } from "./spotify/exports.ts";
 import type { StreamRecord } from "./spotify/files.ts";
+import { hasKnownArtist } from "./spotify/merge.ts";
 
 export interface Artist {
   id: number;
@@ -73,7 +74,7 @@ export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
   const streams: Stream[] = [];
 
   const sorted = records
-    .filter((r) => r.artistName !== "Unknown Artist")
+    .filter(hasKnownArtist)
     .sort((a, b) =>
       a.endTime < b.endTime ? -1 : a.endTime > b.endTime ? 1 : 0,
     );

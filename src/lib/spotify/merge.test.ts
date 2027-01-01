@@ -4,6 +4,7 @@ import {
   dailyExtended,
   extendedFile,
   historyFile,
+  stream,
 } from "../../test/fixtures.ts";
 import { loadExports } from "./exports.ts";
 import {
@@ -149,6 +150,27 @@ describe("mergeExports", () => {
         reason: "extended",
       },
     ]);
+  });
+
+  it("leaves unknown artists out of an overlap's counts", () => {
+    const unknown = Array.from({ length: 20 }, (_, i) =>
+      stream(`2025-01-15 13:${i + 10}`, "Unknown Track", "Unknown Artist"),
+    );
+    const exports = loadExports([
+      historyFile("account", 0, [
+        ...daily("2025-01-01", "2025-01-15"),
+        ...unknown,
+        ...daily("2025-01-16", "2025-01-31"),
+      ]),
+      extendedFile(
+        "extended",
+        "Audio_2025",
+        dailyExtended("2025-01-01", "2025-01-31"),
+      ),
+    ]);
+    const { overlaps } = mergeExports(exports);
+    expect(overlaps).toMatchObject([{ usedCount: 31, unusedCount: 31 }]);
+    expect(overlaps.filter(countsDisagree)).toEqual([]);
   });
 
   it("leaves out overlaps an export ahead of both covers", () => {
