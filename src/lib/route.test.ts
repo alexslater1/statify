@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  albumHref,
   artistHref,
   homeHref,
   pagePath,
@@ -35,6 +36,17 @@ describe("parseRoute", () => {
     });
   });
 
+  it("gets back an album and its artist from their link", () => {
+    const artist = { id: 0, key: "a/b", name: "" };
+    const album = { id: 0, key: "100%", title: "", artist: 0 };
+    expect(parseRoute(albumHref(album, artist, null))).toEqual({
+      page: "album",
+      artist: "a/b",
+      album: "100%",
+      dates: null,
+    });
+  });
+
   it.each([
     "",
     "#",
@@ -45,6 +57,7 @@ describe("parseRoute", () => {
     "#/artist/a/b",
     "#/song/a",
     "#/song/a/",
+    "#/album/a",
   ])("shows the overview for %j", (hash) => {
     expect(parseRoute(hash)).toEqual({ page: "overview", dates: null });
   });
@@ -57,6 +70,7 @@ describe("parseRoute", () => {
       homeHref(dates),
       artistHref(artist, dates),
       songHref(song, artist, dates),
+      albumHref(song, artist, dates),
     ]) {
       expect(parseRoute(href).dates).toEqual(dates);
     }

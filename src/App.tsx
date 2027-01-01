@@ -9,6 +9,7 @@ import { useHash } from "./components/useHash.ts";
 import { buildLibrary } from "./lib/library.ts";
 import { datesQuery, homeHref, pagePath, parseRoute } from "./lib/route.ts";
 import { periodIn } from "./lib/stats/dates.ts";
+import { AlbumPage } from "./pages/AlbumPage.tsx";
 import { ArtistPage } from "./pages/ArtistPage.tsx";
 import { Overview } from "./pages/Overview.tsx";
 import { SongPage } from "./pages/SongPage.tsx";
@@ -46,10 +47,17 @@ function Site() {
           (s) => s.artist === artist.id && s.key === route.song,
         )
       : undefined;
+  const album =
+    route.page === "album" && artist
+      ? library?.history.albums.find(
+          (a) => a.artist === artist.id && a.key === route.album,
+        )
+      : undefined;
 
   let title = "Statify";
   if (route.page === "artist" && artist) title = `${artist.name} · Statify`;
   if (song && artist) title = `${song.title} by ${artist.name} · Statify`;
+  if (album && artist) title = `${album.title} by ${artist.name} · Statify`;
   useEffect(() => {
     document.title = title;
   }, [title]);
@@ -101,6 +109,8 @@ function Site() {
           <ArtistPage key={path} {...view} artist={artist} />
         ) : route.page === "song" ? (
           <SongPage key={path} {...view} song={song} />
+        ) : route.page === "album" ? (
+          <AlbumPage key={path} {...view} album={album} />
         ) : (
           <Overview
             {...view}

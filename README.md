@@ -15,10 +15,11 @@ Stats from your Spotify listening history, in a web app that runs entirely in yo
 - Each artist's hours, month by month
 - The albums you've listened to in full: how often, which ones, and how much of your listening they are
 
-**Each artist and song**: click a name, or search in the bar at the top.
+**Each artist, song and album**: click a name, or search for artists and songs in the bar at the top.
 
 - An artist's page has their time, plays, rank and share of your listening, their hours each month, how they ranked each year, and every song of theirs you've played.
 - A song's page has its plays, time and rank, how it ranks among your songs by that artist, its plays each month, and how it ranked each year.
+- An album's page has its full listens, when they were, its plays and time, and which tracks you play most or leave out. Get to it from your top albums or any of its songs.
 
 On any page, you can choose all time, a year or your own dates.
 

@@ -13,7 +13,8 @@ import {
   formatRank,
 } from "../lib/format.ts";
 import type { History, Song } from "../lib/history.ts";
-import { artistHref } from "../lib/route.ts";
+import { albumHref, artistHref } from "../lib/route.ts";
+import { albumOf } from "../lib/stats/album.ts";
 import type { Period } from "../lib/stats/period.ts";
 import { songStats } from "../lib/stats/song.ts";
 import type { View } from "./view.ts";
@@ -42,6 +43,7 @@ export function SongPage({
             <a href={artistHref(history.artists[song.artist], dates)}>
               {history.artists[song.artist].name}
             </a>
+            <FromAlbum history={history} song={song} dates={dates} />
           </PageHead>
           {period ? (
             <Listening
@@ -59,6 +61,29 @@ export function SongPage({
       ) : (
         <PageHead title="Song not found">It isn't in your exports.</PageHead>
       )}
+    </>
+  );
+}
+
+/** The album it's been played from most, if the exports say. */
+function FromAlbum({
+  history,
+  song,
+  dates,
+}: {
+  history: History;
+  song: Song;
+  dates: Period | null;
+}) {
+  const id = useMemo(() => albumOf(history, song.id), [history, song]);
+  if (id === null) return null;
+  const album = history.albums[id];
+  return (
+    <>
+      , from{" "}
+      <a href={albumHref(album, history.artists[album.artist], dates)}>
+        {album.title}
+      </a>
     </>
   );
 }

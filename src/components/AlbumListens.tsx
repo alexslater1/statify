@@ -9,7 +9,7 @@ import {
   formatPercent,
 } from "../lib/format.ts";
 import type { History } from "../lib/history.ts";
-import { artistHref } from "../lib/route.ts";
+import { albumHref, artistHref } from "../lib/route.ts";
 import { lacksShuffle } from "../lib/saved.ts";
 import type { Export } from "../lib/spotify/exports.ts";
 import {
@@ -150,6 +150,7 @@ export function AlbumListens({
             return {
               key: album,
               name: title,
+              href: albumHref(albums[album], artists[artist], dates),
               by: artists[artist].name,
               byHref: artistHref(artists[artist], dates),
               value: listens,
