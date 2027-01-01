@@ -2,10 +2,12 @@ import { addDays, isoWeek, weekday } from "../dates.ts";
 import { isPlay, type Stream } from "../history.ts";
 import { inPeriod, months, type Period } from "./period.ts";
 import {
+  albumsByTime,
   count,
   topArtists,
   topKey,
   topSongs,
+  type AlbumTime,
   type ArtistTotal,
   type SongTotal,
 } from "./top.ts";
@@ -84,9 +86,11 @@ export function series(
 export interface TopBucket extends Bucket {
   topArtists: ArtistTotal[]; // by listening time
   topSongs: SongTotal[]; // by plays
+  topAlbums: AlbumTime[]; // by listening time
 }
 
-/** The same as series, with up to `limit` top artists and songs for each. */
+/** The same as series, with up to `limit` top artists, songs and albums for
+ * each. */
 export function topEach(
   streams: Stream[],
   period: Period,
@@ -117,6 +121,9 @@ export function topEach(
         .filter((a) => a.ms > 0)
         .slice(0, limit),
       topSongs: topSongs(own, limit),
+      topAlbums: albumsByTime(own)
+        .filter((a) => a.ms > 0)
+        .slice(0, limit),
     };
   });
 }

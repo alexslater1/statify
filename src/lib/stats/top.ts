@@ -12,6 +12,12 @@ export interface SongTotal {
   ms: number;
 }
 
+export interface AlbumTime {
+  album: number;
+  ms: number;
+  plays: number;
+}
+
 /**
  * Artists by listening time, most first. Artists with the same time stay in
  * the order they first appear.
@@ -22,6 +28,24 @@ export function topArtists(streams: Stream[]): ArtistTotal[] {
     let total = totals.get(s.artist);
     if (!total) {
       totals.set(s.artist, (total = { artist: s.artist, ms: 0, plays: 0 }));
+    }
+    total.ms += s.ms;
+    if (isPlay(s)) total.plays++;
+  }
+  return [...totals.values()].sort((a, b) => b.ms - a.ms);
+}
+
+/**
+ * Albums by the time listened to songs from them, in full or not, most first.
+ * Albums with the same time stay in the order they first appear.
+ */
+export function albumsByTime(streams: Stream[]): AlbumTime[] {
+  const totals = new Map<number, AlbumTime>();
+  for (const s of streams) {
+    if (s.album === null) continue;
+    let total = totals.get(s.album);
+    if (!total) {
+      totals.set(s.album, (total = { album: s.album, ms: 0, plays: 0 }));
     }
     total.ms += s.ms;
     if (isPlay(s)) total.plays++;

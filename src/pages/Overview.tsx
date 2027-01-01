@@ -32,13 +32,13 @@ import {
   WEEKDAYS,
 } from "../lib/format.ts";
 import type { Artist, History, Stream } from "../lib/history.ts";
-import { artistHref, songHref } from "../lib/route.ts";
+import { albumHref, artistHref, songHref } from "../lib/route.ts";
 import type { Export } from "../lib/spotify/exports.ts";
 import type { AlbumListen } from "../lib/stats/albums.ts";
 import { newArtists } from "../lib/stats/discovery.ts";
 import { months, streamsIn, type Period } from "../lib/stats/period.ts";
 import { artistMonths, series, weekdayHour } from "../lib/stats/series.ts";
-import { topArtists, topSongs } from "../lib/stats/top.ts";
+import { albumsByTime, topArtists, topSongs } from "../lib/stats/top.ts";
 import { totals } from "../lib/stats/totals.ts";
 import type { View } from "./view.ts";
 import "../styles/overview.css";
@@ -70,6 +70,7 @@ export function Overview({
   // Here so that they stay the same when the dates change
   const [artistsEach, setArtistsEach] = useState(() => savedEach("artists"));
   const [songsEach, setSongsEach] = useState(() => savedEach("songs"));
+  const [albumsEach, setAlbumsEach] = useState(() => savedEach("albums"));
   // Oldest first, like the files in each
   const inOrder = [...exports].sort(
     (a, b) => compare(a.from, b.from) || compare(a.to, b.to),
@@ -105,6 +106,8 @@ export function Overview({
           onArtistsEach={setArtistsEach}
           songsEach={songsEach}
           onSongsEach={setSongsEach}
+          albumsEach={albumsEach}
+          onAlbumsEach={setAlbumsEach}
           exports={inOrder}
           albumListens={albumListens}
         />
@@ -132,6 +135,7 @@ function listeningStats(history: History, streams: Stream[], period: Period) {
     weekHours: weekdayHour(streams),
     topArtists: top,
     topSongs: topSongs(streams),
+    topAlbums: albumsByTime(streams),
     // Each artist's months, most listened to first
     trends: top.map((a, i) => ({ ...a, months: trends[i] })),
   };
@@ -148,6 +152,8 @@ function Listening({
   onArtistsEach,
   songsEach,
   onSongsEach,
+  albumsEach,
+  onAlbumsEach,
   exports,
   albumListens,
 }: {
@@ -159,10 +165,12 @@ function Listening({
   onArtistsEach(each: Each): void;
   songsEach: Each;
   onSongsEach(each: Each): void;
+  albumsEach: Each;
+  onAlbumsEach(each: Each): void;
   exports: Export[];
   albumListens: AlbumListen[];
 }) {
-  const { missingDays, artists, songs } = history;
+  const { missingDays, artists, songs, albums } = history;
   const stats = useMemo(
     () => listeningStats(history, streams, period),
     [history, streams, period],
@@ -267,6 +275,43 @@ function Listening({
           />
         </Card>
       </div>
+      {/* Account data doesn't name albums */}
+      {stats.topAlbums.length > 0 && (
+        <Card
+          title="Top albums"
+          sub={scrollSub(
+            "By time listened, in full or not. Singles count towards the album they're on.",
+            stats.topAlbums.length > BARS_SHOWN,
+          )}
+        >
+          <RankedBars
+            id="top-albums"
+            label="Albums by time listened"
+            items={stats.topAlbums}
+            row={({ album, ms, plays }) => {
+              const { title, artist } = albums[album];
+              return {
+                key: album,
+                name: title,
+                href: albumHref(albums[album], artists[artist], dates),
+                by: artists[artist].name,
+                byHref: artistHref(artists[artist], dates),
+                value: ms,
+                valueText: formatHours(ms),
+                tip: {
+                  value: formatHours(ms),
+                  lines: [
+                    title,
+                    artists[artist].name,
+                    countOf(plays, "play"),
+                    `${formatPercent(ms / stats.totals.ms)} of your listening`,
+                  ],
+                },
+              };
+            }}
+          />
+        </Card>
+      )}
       <TopEach
         history={history}
         streams={streams}
@@ -285,6 +330,17 @@ function Listening({
         each={songsEach}
         onEach={onSongsEach}
       />
+      {stats.topAlbums.length > 0 && (
+        <TopEach
+          history={history}
+          streams={streams}
+          period={period}
+          dates={dates}
+          what="albums"
+          each={albumsEach}
+          onEach={onAlbumsEach}
+        />
+      )}
       <Card
         title="Your artists, month by month"
         sub={scrollSub(
@@ -300,7 +356,7 @@ function Listening({
         />
       </Card>
 
-      <h2 className="section-title">Albums</h2>
+      <h2 className="section-title">Albums in full</h2>
       <AlbumListens
         history={history}
         all={albumListens}

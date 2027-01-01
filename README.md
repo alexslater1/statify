@@ -10,8 +10,8 @@ Stats from your Spotify listening history, in a web app that runs in your browse
 
 - Totals: time, plays, artists, songs and days listened
 - Hours and new artists each month, how long you listened every day, and which days and hours you listen most
-- Every artist and song you've played, most played first
-- Your top 5 artists and songs for every month or week
+- Every artist, song and album you've played, most played first
+- Your top 5 artists, songs and albums for every month or week
 - Each artist's hours, month by month
 - The albums you've listened to in full: how often, which ones, and how much of your listening they are
 
@@ -49,7 +49,7 @@ I can log in, and then my exports are the same on all my devices. Nobody else ca
 
 ## How it counts
 
-**Plays.** A play is 30 seconds or more. Artists rank by time listened, and songs by plays. Podcasts, audiobooks and tracks with an unknown artist are left out, and so are streams the extended history lists twice.
+**Plays.** A play is 30 seconds or more. Artists and albums rank by time listened, and songs by plays. Podcasts, audiobooks and tracks with an unknown artist are left out, and so are streams the extended history lists twice.
 
 **Albums.** You've listened to an album when you play at least 80% of its tracks in one sitting, not on shuffle. Up to two other songs in a row can come in between, and pauses of up to half an hour. Playing it twice in a row counts twice. This needs the extended history, since account data doesn't name albums.
 

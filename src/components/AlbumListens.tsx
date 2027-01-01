@@ -135,9 +135,9 @@ export function AlbumListens({
         />
       </Card>
       <Card
-        title="Top albums"
+        title="Most listened to in full"
         sub={scrollSub(
-          "By how many times you listened to them in full.",
+          "By how many times you listened to all or most of them in one sitting.",
           top.length > BARS_SHOWN,
         )}
       >

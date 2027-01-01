@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { stream } from "../../test/fixtures.ts";
+import { albumStreams, stream } from "../../test/fixtures.ts";
 import { buildHistory } from "../history.ts";
-import { topArtists, topKey, topSongs } from "./top.ts";
+import { albumsByTime, topArtists, topKey, topSongs } from "./top.ts";
 
 const minutes = (n: number) => n * 60_000;
 
@@ -58,6 +58,29 @@ describe("topSongs", () => {
     // Paper Lanterns is streamed first but played second
     const first = streams.slice(0, 3);
     expect(topSongs(first).map((s) => s.song)).toEqual([1, 0]);
+  });
+});
+
+describe("albumsByTime", () => {
+  it("ranks by listening time, leaving out streams with no album", () => {
+    const { streams, albums } = buildHistory(
+      [
+        ...albumStreams("2025-01-01 09:00", ["A"]),
+        ...albumStreams("2025-01-02 09:00", ["B", "C"], { album: "Sundials" }),
+        { ...albumStreams("2025-01-03 09:00", ["D"])[0], msPlayed: 10_000 },
+        stream("2025-01-04 09:00", "E", "Jo Example", minutes(60)),
+      ],
+      [],
+    );
+    expect(
+      albumsByTime(streams).map((a) => ({
+        ...a,
+        album: albums[a.album].title,
+      })),
+    ).toEqual([
+      { album: "Sundials", ms: 360_000, plays: 2 },
+      { album: "Night Shift", ms: 190_000, plays: 1 },
+    ]);
   });
 });
 

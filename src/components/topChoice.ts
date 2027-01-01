@@ -1,6 +1,6 @@
 import { wasShowing } from "./scroll.ts";
 
-export type What = "artists" | "songs";
+export type What = "artists" | "songs" | "albums";
 export type Each = "month" | "week";
 
 /** Tells the lists apart (see useRowWindow). */

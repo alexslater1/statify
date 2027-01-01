@@ -15,7 +15,7 @@ import {
   formatPercent,
 } from "../lib/format.ts";
 import type { History, Stream } from "../lib/history.ts";
-import { artistHref, songHref } from "../lib/route.ts";
+import { albumHref, artistHref, songHref } from "../lib/route.ts";
 import type { Period } from "../lib/stats/period.ts";
 import { noData, topEach, type TopBucket } from "../lib/stats/series.ts";
 import "../styles/top-each.css";
@@ -36,7 +36,7 @@ interface TopEachProps {
   onEach(each: Each): void;
 }
 
-/** The top artists or songs of every month or week, newest first. */
+/** The top artists, songs or albums of every month or week, newest first. */
 export function TopEach({ what, each, onEach, ...listening }: TopEachProps) {
   const { history, streams, period } = listening;
   const buckets = useMemo(
@@ -50,7 +50,7 @@ export function TopEach({ what, each, onEach, ...listening }: TopEachProps) {
     <Card
       title={`Top ${what} each ${each}`}
       sub={scrollSub(
-        `The ${LIMIT} you ${what === "artists" ? "listened to" : "played"} most, newest ${each} first.`,
+        `The ${LIMIT} you ${what === "songs" ? "played" : "listened to"} most, newest ${each} first.`,
         buckets.length > shown,
       )}
       action={
@@ -84,14 +84,14 @@ interface Place {
   id: number;
   name: string;
   href: string;
-  /** A song's artist. */
+  /** A song or album's artist. */
   by?: string;
   value: string;
   tip: TooltipContent;
 }
 
 function Rows({
-  history: { artists, songs, missingDays },
+  history: { artists, songs, albums, missingDays },
   period,
   dates,
   what,
@@ -122,42 +122,66 @@ function Rows({
   const stop =
     active.row >= start && active.row < end ? active : { row: first, place: 0 };
 
-  const places = (bucket: TopBucket, when: string): Place[] =>
-    what === "artists"
-      ? bucket.topArtists.map(({ artist, ms, plays }, i) => ({
-          id: artist,
-          name: artists[artist].name,
-          href: artistHref(artists[artist], dates),
+  const places = (bucket: TopBucket, when: string): Place[] => {
+    if (what === "artists") {
+      return bucket.topArtists.map(({ artist, ms, plays }, i) => ({
+        id: artist,
+        name: artists[artist].name,
+        href: artistHref(artists[artist], dates),
+        value: formatDuration(ms),
+        tip: {
+          value: formatDuration(ms),
+          lines: [
+            artists[artist].name,
+            `#${i + 1}, ${when}`,
+            countOf(plays, "play"),
+            `${formatPercent(ms / bucket.ms)} of that ${each}'s listening`,
+          ],
+        },
+      }));
+    }
+    if (what === "albums") {
+      return bucket.topAlbums.map(({ album, ms, plays }, i) => {
+        const { title, artist } = albums[album];
+        return {
+          id: album,
+          name: title,
+          href: albumHref(albums[album], artists[artist], dates),
+          by: artists[artist].name,
           value: formatDuration(ms),
           tip: {
             value: formatDuration(ms),
             lines: [
+              title,
               artists[artist].name,
               `#${i + 1}, ${when}`,
               countOf(plays, "play"),
               `${formatPercent(ms / bucket.ms)} of that ${each}'s listening`,
             ],
           },
-        }))
-      : bucket.topSongs.map(({ song, ms, plays }, i) => {
-          const { title, artist } = songs[song];
-          return {
-            id: song,
-            name: title,
-            href: songHref(songs[song], artists[artist], dates),
-            by: artists[artist].name,
-            value: countOf(plays, "play"),
-            tip: {
-              value: countOf(plays, "play"),
-              lines: [
-                title,
-                artists[artist].name,
-                `#${i + 1}, ${when}`,
-                `${formatDuration(ms)} in all`,
-              ],
-            },
-          };
-        });
+        };
+      });
+    }
+    return bucket.topSongs.map(({ song, ms, plays }, i) => {
+      const { title, artist } = songs[song];
+      return {
+        id: song,
+        name: title,
+        href: songHref(songs[song], artists[artist], dates),
+        by: artists[artist].name,
+        value: countOf(plays, "play"),
+        tip: {
+          value: countOf(plays, "play"),
+          lines: [
+            title,
+            artists[artist].name,
+            `#${i + 1}, ${when}`,
+            `${formatDuration(ms)} in all`,
+          ],
+        },
+      };
+    });
+  };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
@@ -166,8 +190,9 @@ function Rows({
     if (row === null) return;
     e.preventDefault();
     // Some have fewer than five, or none
-    const { topArtists, topSongs } = buckets[row];
-    const last = (what === "artists" ? topArtists : topSongs).length - 1;
+    const { topArtists, topSongs, topAlbums } = buckets[row];
+    const top = { artists: topArtists, songs: topSongs, albums: topAlbums };
+    const last = top[what].length - 1;
     const place = Math.max(0, Math.min(last, stop.place + (across ?? 0)));
     const li = reveal(row, () =>
       setActive({ row, place }),
@@ -195,9 +220,9 @@ function Rows({
               : formatDays(bucket.first, bucket.last);
           const top = places(bucket, when);
           const total =
-            what === "artists"
-              ? formatDuration(bucket.ms)
-              : countOf(bucket.plays, "play");
+            what === "songs"
+              ? countOf(bucket.plays, "play")
+              : formatDuration(bucket.ms);
           return (
             <li
               key={bucket.key}
