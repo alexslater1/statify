@@ -14,7 +14,10 @@ const MAX_OTHERS = 2;
 const MAX_PAUSE = 30 * 60_000;
 /** The same, if it's the same album before and after. */
 const MAX_ALBUM_PAUSE = 2 * 60 * 60_000;
-/** How much can be on shuffle, in case it's only turned off after starting. */
+/**
+ * How much can be on shuffle, in case it's only turned off after starting. It
+ * can be more if enough of the album is heard with it off.
+ */
 const MAX_SHUFFLED = 0.2;
 /** Albums with fewer have hardly been played. EPs can have fewer. */
 const MIN_TRACKS = 5;
@@ -246,7 +249,7 @@ function listensIn(run: Stream[], tracklists: Set<number>[]): Found[] {
   const last = asListen(streams, tracklists);
   if (last) {
     listens.push(last);
-  } else if (listens.length > 0) {
+  } else if (listens.length > 0 && !isShuffled(streams)) {
     // Not enough for another, so it's the end of the one before
     const before = listens[listens.length - 1];
     const whole = asListen([...before.streams, ...streams], tracklists);
@@ -265,15 +268,20 @@ function asListen(streams: Stream[], tracklists: Set<number>[]): Found | null {
 
 function isListen(streams: Stream[], tracks: Set<number>): boolean {
   const heard = new Set<number>();
-  let shuffled = 0;
+  const unshuffled = new Set<number>(); // the ones heard with shuffle off
   for (const s of streams) {
     if (tracks.has(s.song)) heard.add(s.song);
-    if (s.shuffle !== false) shuffled++;
+    if (tracks.has(s.song) && s.shuffle === false) unshuffled.add(s.song);
   }
+  const enough = HEARD * tracks.size;
   return (
-    heard.size >= HEARD * tracks.size &&
-    shuffled <= MAX_SHUFFLED * streams.length
+    unshuffled.size >= enough || (heard.size >= enough && !isShuffled(streams))
   );
+}
+
+function isShuffled(streams: Stream[]): boolean {
+  const shuffled = streams.filter((s) => s.shuffle !== false).length;
+  return shuffled > MAX_SHUFFLED * streams.length;
 }
 
 export interface AlbumTotal {

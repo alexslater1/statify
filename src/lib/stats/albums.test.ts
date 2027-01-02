@@ -94,6 +94,18 @@ describe("findAlbumListens", () => {
     expect(listens(known, shuffled(2))).toHaveLength(1);
   });
 
+  it("ignores shuffle if enough was played with it off", () => {
+    // Started on shuffle, then again from the third track with it off
+    const restarted = (from: number) => [
+      ...albumStreams(at, ["A", "F", "B", "H"], { shuffle: true }),
+      ...albumStreams("2025-01-01 10:12", TRACKS.slice(from)),
+    ];
+    expect(listens(known, restarted(2))).toMatchObject([
+      { heard: "AFBHCDEGIJ", of: 10 },
+    ]);
+    expect(listens(known, restarted(3))).toEqual([]);
+  });
+
   it("doesn't count streams that don't say if shuffle was on, or the album", () => {
     const plays = albumStreams(at, TRACKS);
     expect(
@@ -114,6 +126,15 @@ describe("findAlbumListens", () => {
     expect(
       listens(known, albumStreams(at, [...TRACKS, ...TRACKS])),
     ).toMatchObject([{ heard: "ABCDEFGHIJ" }, { heard: "ABCDEFGHIJ" }]);
+  });
+
+  it("leaves out playing it again on shuffle", () => {
+    const again = albumStreams("2025-01-01 10:30", [...TRACKS].reverse(), {
+      shuffle: true,
+    });
+    const history = buildHistory([...albumStreams(at, TRACKS), ...again], []);
+    const found = findAlbumListens(history);
+    expect(found.map((l) => l.streams.length)).toEqual([10]);
   });
 
   it("counts it once when only a song or two is repeated", () => {

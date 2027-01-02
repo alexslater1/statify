@@ -51,7 +51,7 @@ I can log in, and then my exports are the same on all my devices. Nobody else ca
 
 **Plays.** A play is 30 seconds or more. Artists rank by time listened, songs by plays, and albums by how many times you've listened to them (see below). Podcasts, audiobooks and tracks with an unknown artist are left out, and so are streams the extended history lists twice.
 
-**Albums.** You've listened to an album when you play at least 80% of its tracks in one sitting, not on shuffle. Up to two other songs in a row can come in between. Pauses can be up to two hours if you carry on with the same album, or half an hour if you play something else first. Playing it twice in a row counts twice. This needs the extended history.
+**Albums.** You've listened to an album when you play at least 80% of its tracks in one sitting, not on shuffle. If some of it was on shuffle, it still counts if that was a fifth or less, or if you played 80% of the tracks with shuffle off. Up to two other songs in a row can come in between. Pauses can be up to two hours if you carry on with the same album, or half an hour if you play something else first. Playing it twice in a row counts twice. This needs the extended history.
 
 - Spotify doesn't say what's on an album, so its tracks are the ones you've ever played from it. An album you've only played part of can look complete.
 - Editions like "(Deluxe Edition)" count as the same album. You don't need to hear the extra tracks if you've also played the standard edition through.
