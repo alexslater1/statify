@@ -28,7 +28,7 @@ interface AlbumPageProps extends View {
 
 /** One album: how often the user has listened to it in full, and its tracks. */
 export function AlbumPage({
-  library: { history, albumListens },
+  library: { history, albumListens, epListens, eps },
   dates,
   period,
   dateFilter,
@@ -50,7 +50,8 @@ export function AlbumPage({
               // Other dates start each list from the top again
               key={`${period.first} ${period.last}`}
               history={history}
-              all={albumListens}
+              ep={eps.has(album.id)}
+              all={eps.has(album.id) ? epListens : albumListens}
               period={period}
               dates={dates}
               album={album}
@@ -72,12 +73,15 @@ function NotPlayed() {
 
 function Listening({
   history,
+  ep,
   all,
   period,
   dates,
   album,
 }: {
   history: History;
+  ep: boolean;
+  /** Every listen to an EP if it's one, or else to an album. */
   all: AlbumListen[];
   period: Period;
   dates: Period | null;
@@ -103,7 +107,7 @@ function Listening({
           {
             label: "Rank",
             value: formatRank(stats.rank),
-            note: "of your albums, by full listens",
+            note: `of your ${ep ? "EPs" : "albums"}, by full listens`,
           },
           { label: "Time listened", value: formatHours(stats.ms) },
           {
@@ -116,7 +120,7 @@ function Listening({
       {stats.listens.length > 0 && (
         <Card
           title="Full listens per month"
-          sub="At least 80% of the album in one sitting, not on shuffle."
+          sub={`At least 80% of the ${ep ? "EP" : "album"} in one sitting, not on shuffle.`}
         >
           <MonthColumns
             label={`Times you listened to ${album.title} in full each month`}
@@ -143,7 +147,7 @@ function Listening({
           <Card
             title="Tracks"
             sub={scrollSub(
-              "By plays from this album, in full listens or not.",
+              "By plays from it, in full listens or not.",
               stats.topSongs.length > BARS_SHOWN,
             )}
           >

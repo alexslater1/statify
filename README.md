@@ -10,7 +10,7 @@ Stats from your Spotify listening history, in a web app that runs in your browse
 
 - Totals: time, plays, artists, songs and days listened
 - Hours and new artists each month, how long you listened every day, and which days and hours you listen most
-- Every artist and song you've played and every album you've listened to in full, most first
+- Every artist and song you've played and every album and EP you've listened to in full, most first
 - Your top 5 artists, songs and albums for every month or week
 - Each artist's hours, month by month
 - How often you listen to albums in full, each month and overall, and how much of your listening they are
@@ -56,7 +56,12 @@ I can log in, and then my exports are the same on all my devices. Nobody else ca
 - Spotify doesn't say what's on an album, so its tracks are the ones you've ever played from it. An album you've only played part of can look complete.
 - Editions like "(Deluxe Edition)" count as the same album. You don't need to hear the extra tracks if you've also played the standard edition through.
 - Some albums get extra tracks without changing name. You don't need to hear demos, live versions and other takes, as long as there are 10 or more other tracks. Where the main album ends is also worked out from the sittings where you played 10 or more of its tracks: if at least two stopped in about the same place, and more stopped there than carried on, that's the end. Three is enough even if more carried on.
-- Albums with fewer than 5 tracks you've played aren't counted.
+- Albums with fewer than 5 tracks you've played aren't counted, or 4 for EPs.
+
+**EPs.** EPs are counted the same way as albums, but have their own list and aren't in any of the album figures.
+
+- Spotify doesn't say what's an EP, so it's anything with 4 to 6 tracks that's under 30 minutes, or with "EP" in its title. Albums with a few long tracks stay albums.
+- That goes by the tracks you've played, so an album you've only played a few tracks from can look like an EP.
 
 **Singles.** Spotify gives each single as an album of its own. A single's plays count towards the album or EP it's on, or towards no album if you haven't played one it's on.
 

@@ -1,5 +1,6 @@
 import { isPlay, type History, type Stream } from "../history.ts";
 import { isOtherRecording } from "../names.ts";
+import { EP_TRACKS } from "./eps.ts";
 import { inPeriod, streamsIn, type Period } from "./period.ts";
 
 // What counts as listening to an album, allowing for a track or two missed and
@@ -15,7 +16,7 @@ const MAX_PAUSE = 30 * 60_000;
 const MAX_ALBUM_PAUSE = 2 * 60 * 60_000;
 /** How much can be on shuffle, in case it's only turned off after starting. */
 const MAX_SHUFFLED = 0.2;
-/** Singles and short EPs aren't counted as albums. */
+/** Albums with fewer have hardly been played. EPs can have fewer. */
 const MIN_TRACKS = 5;
 /**
  * How many songs make a whole album, however long its longest edition is. With
@@ -27,7 +28,7 @@ const SURE_SITTINGS = 3;
 /** How much of two sittings' songs have to be in both for them to match. */
 const SAME_TRACKS = 0.9;
 
-/** One time an album was listened to. */
+/** One time an album or EP was listened to. */
 export interface AlbumListen {
   album: number;
   day: string; // when it started, local "YYYY-MM-DD"
@@ -49,14 +50,19 @@ export interface AlbumListen {
  * changing the album's name, so leaving out demos and live versions is fine too,
  * and so is playing the same tracks in more than one sitting (see
  * repeatedTracks).
+ *
+ * EPs count too, if they're in `eps` (see findEps) or have enough tracks.
  */
-export function findAlbumListens({ streams, songs }: History): AlbumListen[] {
+export function findAlbumListens(
+  { streams, songs }: History,
+  eps = new Set<number>(),
+): AlbumListen[] {
   const plays = streams.filter(isPlay);
   const runs = albumRuns(plays);
   const extras = new Set(
     songs.filter((s) => isOtherRecording(s.title)).map((s) => s.id),
   );
-  const tracklists = albumTracklists(plays, runs, extras);
+  const tracklists = albumTracklists(plays, runs, extras, eps);
   return runs
     .flatMap(({ album, streams }) =>
       listensIn(streams, tracklists.get(album)!).map((listen) => ({
@@ -111,6 +117,7 @@ function albumTracklists(
   plays: Stream[],
   runs: Run[],
   extras: Set<number>,
+  eps: Set<number>,
 ): Map<number, Set<number>[]> {
   const albums = new Map<number, Map<number, Set<number>>>();
   for (const { album, edition, song } of plays) {
@@ -154,6 +161,9 @@ function albumTracklists(
             : [songs];
         })
         .concat(repeated.get(album) ?? [])
+        .filter(
+          ({ size }) => size >= (eps.has(album) ? EP_TRACKS.min : MIN_TRACKS),
+        )
         .sort((a, b) => b.size - a.size);
       return [album, tracklists];
     }),
@@ -254,7 +264,6 @@ function asListen(streams: Stream[], tracklists: Set<number>[]): Found | null {
 }
 
 function isListen(streams: Stream[], tracks: Set<number>): boolean {
-  if (tracks.size < MIN_TRACKS) return false;
   const heard = new Set<number>();
   let shuffled = 0;
   for (const s of streams) {

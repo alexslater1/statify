@@ -105,6 +105,13 @@ export function isNamedAlbum(album: string): boolean {
   return LONGER.test(album);
 }
 
+const EP = new RegExp(wholeWords("ep"), "iu");
+
+/** Whether a release's title says it's an EP. */
+export function isNamedEp(album: string): boolean {
+  return EP.test(album);
+}
+
 /**
  * A matchKey without any tags, even for a different recording, so a single and
  * each version of its song match: "Sundial (feat. X)", "Sundial - Live".

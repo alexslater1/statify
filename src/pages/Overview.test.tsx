@@ -84,16 +84,21 @@ describe("Overview", () => {
   });
 
   describe("albums", () => {
+    // Six minutes each, so they're too long for an EP
     const rows = ["A", "B", "C", "D", "E"].map((track, i) =>
-      extendedRow(`2025-01-01T10:0${i * 2}:00Z`, track, undefined, 120_000),
+      extendedRow(`2025-01-01T10:${10 + i * 6}:00Z`, track, undefined, 360_000),
     );
+    const ep = ["F", "G", "H", "I"].map((track, i) => ({
+      ...extendedRow(`2025-01-02T10:${10 + i * 2}:00Z`, track, "Jo", 120_000),
+      master_metadata_album_album_name: "Sundials",
+    }));
     const extended = (rows: object[]) =>
       overview(extendedFile("history", "Audio_2025", rows));
 
     it("has the albums listened to in full", () => {
       const words = extended([
         ...rows,
-        extendedRow("2025-02-01T10:00:00Z", "A", undefined, 600_000),
+        extendedRow("2025-02-01T10:00:00Z", "A", undefined, 1_800_000),
       ]);
       expect(words).toContain(
         "Album listens 1 at least 80% in one sitting Different albums 1 Share 50% of your listening",
@@ -109,6 +114,21 @@ describe("Overview", () => {
       expect(extended(rows.slice(1))).not.toContain("Top albums");
       // Account data doesn't name albums
       expect(overview(older)).not.toContain("Top albums");
+    });
+
+    it("ranks EPs on their own, and leaves them out of the albums", () => {
+      const words = extended([...rows, ...ep]);
+      const sub =
+        "By how many times you listened to all or most of them in one sitting.";
+      expect(words).toContain(
+        `Top albums ${sub} 1 Night Shift · The Test Pilots 1 Top EPs ${sub} 1 Sundials · Jo 1`,
+      );
+      expect(words).toContain("1 album listen");
+      expect(words).toContain("Album listens 1 ");
+      expect(extended(rows)).not.toContain("Top EPs");
+      const only = extended(ep);
+      expect(only).toContain("Top EPs");
+      expect(only).not.toContain("Top albums");
     });
 
     it("says when there aren't any", () => {

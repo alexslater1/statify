@@ -44,6 +44,26 @@ describe("AlbumPage", () => {
     );
   });
 
+  it("ranks an EP among the EPs", () => {
+    const rows = [..."ABCD"].map((track, i) =>
+      extendedRow(`2025-03-01T10:${10 + i * 3}:00Z`, track),
+    );
+    const library = buildLibrary(
+      loadExports([extendedFile("history", "Audio_2025", rows)]),
+    );
+    const ep = (
+      <AlbumPage
+        library={library}
+        dates={null}
+        period={library.period}
+        dateFilter="[dates]"
+        album={library.history.albums[0]}
+      />
+    );
+    expect(text(ep)).toContain("Rank #1 of your EPs, by full listens");
+    expect(text(ep)).toContain("At least 80% of the EP in one sitting");
+  });
+
   it("ranks its tracks", () => {
     const words = text(page("Night Shift"));
     expect(words).toContain(

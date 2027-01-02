@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   albumTitle,
   isNamedAlbum,
+  isNamedEp,
   matchKey,
   matchWords,
   songTitle,
@@ -96,6 +97,15 @@ describe("isNamedAlbum", () => {
       expect(isNamedAlbum(title)).toBe(true);
     for (const title of ["Sundial", "Sundial (Radio Edit)", "Epilogue"])
       expect(isNamedAlbum(title)).toBe(false);
+  });
+});
+
+describe("isNamedEp", () => {
+  it("is when the title says it's an EP", () => {
+    for (const title of ["Sundial - EP", "The Sundial EP"])
+      expect(isNamedEp(title)).toBe(true);
+    for (const title of ["Sundial", "Sundial LP", "Epilogue"])
+      expect(isNamedEp(title)).toBe(false);
   });
 });
 
