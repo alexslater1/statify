@@ -41,6 +41,19 @@ export function songTitle(track: string): string {
   return title || track;
 }
 
+// Tags for a take or mix that wasn't the one released on the album
+const ALTERNATE = new RegExp(
+  wholeWords("takes?|outtakes?|demos?|rehearsals?|mix|master|version"),
+  "iu",
+);
+
+/** Whether a title is tagged as a different recording: "Sundial - Live". */
+export function isOtherRecording(title: string): boolean {
+  const match = TAG.exec(title);
+  const tag = match && (match[1] ?? match[2] ?? match[3]);
+  return !!tag && (OTHER_RECORDING.test(tag) || ALTERNATE.test(tag));
+}
+
 /** `name` without the tags at its end that `drop` picks, unless that's all. */
 function withoutTags(name: string, drop: (tag: string) => boolean): string {
   let title = name;

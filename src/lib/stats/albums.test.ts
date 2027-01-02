@@ -60,14 +60,25 @@ describe("findAlbumListens", () => {
     expect(listens(known, interrupted(3))).toEqual([]);
   });
 
-  it("allows a pause of half an hour, but no longer", () => {
+  it("allows a pause of two hours, but no longer", () => {
     // The first half ends at 10:12, and each track is three minutes
     const paused = (secondHalf: string) => [
       ...albumStreams(at, TRACKS.slice(0, 5)),
       ...albumStreams(secondHalf, TRACKS.slice(5)),
     ];
-    expect(listens(known, paused("2025-01-01 10:45"))).toHaveLength(1);
-    expect(listens(known, paused("2025-01-01 10:46"))).toEqual([]);
+    expect(listens(known, paused("2025-01-01 12:15"))).toHaveLength(1);
+    expect(listens(known, paused("2025-01-01 12:16"))).toEqual([]);
+  });
+
+  it("only allows half an hour if another song is played around it", () => {
+    // The other song ends at 10:15
+    const paused = (secondHalf: string) => [
+      ...albumStreams(at, TRACKS.slice(0, 5)),
+      stream("2025-01-01 10:15", "X", "Jo"),
+      ...albumStreams(secondHalf, TRACKS.slice(5)),
+    ];
+    expect(listens(known, paused("2025-01-01 10:48"))).toHaveLength(1);
+    expect(listens(known, paused("2025-01-01 10:49"))).toEqual([]);
   });
 
   it("doesn't count shuffle, unless it was only on at the start", () => {
@@ -131,6 +142,85 @@ describe("findAlbumListens", () => {
       { album: "Night Shift", of: 15 },
       { album: "Night Shift", of: 10 },
       { album: "Night Shift", day: "2025-06-01", of: 10 },
+    ]);
+  });
+
+  it("counts the main part when extra tracks were added to the same album", () => {
+    const main = (day: string, tracks = TRACKS) =>
+      albumStreams(`${day} 10:00`, tracks);
+    const extended = main("2025-04-01", DELUXE);
+    // Playing the same tracks twice says where the main part ends
+    expect(listens(main("2025-01-01"), extended)).toMatchObject([{ of: 15 }]);
+    expect(
+      listens(
+        main("2025-01-01"),
+        main("2025-02-01"),
+        extended,
+        main("2025-05-01", TRACKS.slice(2)),
+      ),
+    ).toMatchObject([
+      { day: "2025-01-01", of: 10 },
+      { day: "2025-02-01", of: 10 },
+      { day: "2025-04-01", of: 15 },
+      { day: "2025-05-01", heard: "CDEFGHIJ", of: 10 },
+    ]);
+  });
+
+  it("finds the main part when sittings differ by a track", () => {
+    const box = [...DELUXE, "P", "Q"];
+    const main = DELUXE.slice(0, 12);
+    expect(
+      listens(
+        albumStreams("2024-01-01 10:00", box),
+        albumStreams("2025-01-01 10:00", main),
+        albumStreams("2025-02-01 10:00", main.slice(1)),
+      ),
+    ).toMatchObject([{ of: 17 }, { of: 12 }, { heard: "BCDEFGHIJKL", of: 12 }]);
+  });
+
+  it("needs three sittings to end there if others carry on", () => {
+    const sittings = (n: number) =>
+      listens(
+        albumStreams("2024-01-01 10:00", DELUXE),
+        albumStreams("2024-02-01 10:00", DELUXE),
+        ...Array.from({ length: n }, (_, i) =>
+          albumStreams(`2025-0${i + 1}-01 10:00`, TRACKS),
+        ),
+      );
+    expect(sittings(2)).toMatchObject([{ of: 15 }, { of: 15 }]);
+    expect(sittings(3)).toHaveLength(5);
+  });
+
+  it("doesn't need demos and live versions from a deluxe edition", () => {
+    const extras = ["A - Demo", "B - Live in Leeds", "C - Take 9"];
+    const bonus = albumStreams("2024-06-01 10:00", [...TRACKS, ...extras]);
+    expect(listens(bonus, albumStreams(at, TRACKS.slice(1)))).toMatchObject([
+      { of: 13 },
+      { heard: "BCDEFGHIJ", of: 10 },
+    ]);
+  });
+
+  it("doesn't take stopping early at the same track as the whole album", () => {
+    const early = TRACKS.slice(0, 7);
+    expect(
+      listens(
+        known,
+        albumStreams(at, early),
+        albumStreams("2025-02-01 10:00", early),
+      ),
+    ).toEqual([]);
+  });
+
+  it("counts a standard edition much shorter than the deluxe one", () => {
+    const extras = Array.from({ length: 20 }, (_, i) => `Demo ${i}`);
+    const box = albumStreams(
+      "2024-06-01 10:00",
+      [...TRACKS, ...extras],
+      deluxe,
+    );
+    expect(listens(box, albumStreams(at, TRACKS))).toMatchObject([
+      { of: 30 },
+      { of: 10 },
     ]);
   });
 

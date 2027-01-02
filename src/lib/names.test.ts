@@ -6,6 +6,7 @@ import {
   matchWords,
   songTitle,
   stemKey,
+  isOtherRecording,
 } from "./names.ts";
 
 describe("songTitle", () => {
@@ -176,5 +177,22 @@ describe("albumTitle", () => {
     "(Deluxe)",
   ])("keeps %s as another album", (album) => {
     expect(albumTitle(album)).toBe(album.trim());
+  });
+});
+
+describe("isOtherRecording", () => {
+  it("is a title tagged as a live version, demo, mix or take", () => {
+    for (const title of [
+      "Sundial - Live in Leeds",
+      "Sundial (Demo)",
+      "Sundial - 2019 Mix",
+      "Sundial - Take 9",
+      "Sundial (Alternate Version)",
+    ]) {
+      expect(isOtherRecording(title)).toBe(true);
+    }
+    for (const title of ["Sundial", "Live Forever", "Sundial (Nightshift)"]) {
+      expect(isOtherRecording(title)).toBe(false);
+    }
   });
 });

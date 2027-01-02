@@ -1,4 +1,5 @@
 import { isPlay, type History, type Stream } from "../history.ts";
+import { isOtherRecording } from "../names.ts";
 import { inPeriod, streamsIn, type Period } from "./period.ts";
 
 // What counts as listening to an album, allowing for a track or two missed and
@@ -10,10 +11,21 @@ const HEARD = 0.8;
 const MAX_OTHERS = 2;
 /** How long a pause can be before it's another sitting. */
 const MAX_PAUSE = 30 * 60_000;
+/** The same, if it's the same album before and after. */
+const MAX_ALBUM_PAUSE = 2 * 60 * 60_000;
 /** How much can be on shuffle, in case it's only turned off after starting. */
 const MAX_SHUFFLED = 0.2;
 /** Singles and short EPs aren't counted as albums. */
 const MIN_TRACKS = 5;
+/**
+ * How many songs make a whole album, however long its longest edition is. With
+ * fewer, it could be an album that's only been played part of the way through.
+ */
+const WHOLE_TRACKS = 10;
+/** How many sittings that end in the same place show it's the album's end. */
+const SURE_SITTINGS = 3;
+/** How much of two sittings' songs have to be in both for them to match. */
+const SAME_TRACKS = 0.9;
 
 /** One time an album was listened to. */
 export interface AlbumListen {
@@ -33,12 +45,18 @@ export interface AlbumListen {
  * Spotify doesn't say what's on an album, so its tracks are the ones that have
  * ever been played from it. Editions count as one album, and hearing any
  * edition is enough, so leaving out a deluxe edition's extra tracks is fine if
- * the standard one is in the history too.
+ * the standard one is in the history too. Extra tracks are often added without
+ * changing the album's name, so leaving out demos and live versions is fine too,
+ * and so is playing the same tracks in more than one sitting (see
+ * repeatedTracks).
  */
-export function findAlbumListens({ streams }: History): AlbumListen[] {
+export function findAlbumListens({ streams, songs }: History): AlbumListen[] {
   const plays = streams.filter(isPlay);
   const runs = albumRuns(plays);
-  const tracklists = albumTracklists(plays, runs);
+  const extras = new Set(
+    songs.filter((s) => isOtherRecording(s.title)).map((s) => s.id),
+  );
+  const tracklists = albumTracklists(plays, runs, extras);
   return runs
     .flatMap(({ album, streams }) =>
       listensIn(streams, tracklists.get(album)!).map((listen) => ({
@@ -62,8 +80,11 @@ function albumRuns(plays: Stream[]): Run[] {
   let open = new Map<number, { run: Run; last: number }>();
   plays.forEach((s, i) => {
     // Times are when streams ended
-    if (i > 0 && s.time - s.ms - plays[i - 1].time > MAX_PAUSE) {
-      open = new Map();
+    if (i > 0) {
+      const before = plays[i - 1];
+      const resumed = s.album !== null && s.album === before.album;
+      const longest = resumed ? MAX_ALBUM_PAUSE : MAX_PAUSE;
+      if (s.time - s.ms - before.time > longest) open = new Map();
     }
     if (s.album === null) return;
     const current = open.get(s.album);
@@ -81,13 +102,15 @@ function albumRuns(plays: Stream[]): Run[] {
 
 /**
  * The songs on each edition of each album that a listen can be counted
- * against, longest first. That's the longest edition, and any shorter one
- * that's been played through itself. Otherwise a few songs from the standard
- * edition on a playlist would look like all of it.
+ * against, longest first. That's the longest edition, any shorter one that's
+ * been played through itself, both of those without `extras`, and any in
+ * repeatedTracks. Otherwise a few songs from the standard edition on a playlist
+ * would look like all of it.
  */
 function albumTracklists(
   plays: Stream[],
   runs: Run[],
+  extras: Set<number>,
 ): Map<number, Set<number>[]> {
   const albums = new Map<number, Map<number, Set<number>>>();
   for (const { album, edition, song } of plays) {
@@ -111,6 +134,7 @@ function albumTracklists(
     }
   }
 
+  const repeated = repeatedTracks(runs);
   return new Map(
     [...albums].map(([album, editions]) => {
       const longest = Math.max(...[...editions.values()].map((e) => e.size));
@@ -118,13 +142,75 @@ function albumTracklists(
         .filter(
           ([edition, { size }]) =>
             size === longest ||
-            (size >= longest / 2 && playedThrough.has(edition)),
+            ((size >= longest / 2 || size >= WHOLE_TRACKS) &&
+              playedThrough.has(edition)),
         )
         .map(([, songs]) => songs)
+        .flatMap((songs) => {
+          // Without the demos and live versions on a deluxe edition
+          const main = new Set([...songs].filter((song) => !extras.has(song)));
+          return main.size < songs.size && main.size >= WHOLE_TRACKS
+            ? [songs, main]
+            : [songs];
+        })
+        .concat(repeated.get(album) ?? [])
         .sort((a, b) => b.size - a.size);
       return [album, tracklists];
     }),
   );
+}
+
+/**
+ * The sets of songs from each album that are what's usually played of it, in
+ * at least two sittings that are the same give or take a track. An album can
+ * have extra tracks under the same name, and this is how to tell where the main
+ * part ends. Two sittings could both have stopped early, so they don't count if
+ * as many others carry on.
+ */
+function repeatedTracks(runs: Run[]): Map<number, Set<number>[]> {
+  const sittings = new Map<number, Set<number>[]>();
+  for (const { album, streams } of runs) {
+    const songs = new Set(streams.map((s) => s.song));
+    if (songs.size < WHOLE_TRACKS || !isListen(streams, songs)) continue;
+    const own = sittings.get(album);
+    if (own) own.push(songs);
+    else sittings.set(album, [songs]);
+  }
+
+  const repeated = new Map<number, Set<number>[]>();
+  for (const [album, own] of sittings) {
+    const sets = new Map<string, Set<number>>();
+    own.forEach((songs, i) => {
+      for (const other of own.slice(0, i)) {
+        if (!sameTracks(songs, other)) continue;
+        const both = [...new Set([...songs, ...other])].sort((a, b) => a - b);
+        sets.set(both.join(" "), new Set(both));
+      }
+    });
+    repeated.set(
+      album,
+      [...sets.values()].filter((songs) => {
+        const ended = own.filter((o) => sameTracks(o, songs)).length;
+        const passed = own.filter(
+          (o) =>
+            shared(o, songs) >= SAME_TRACKS * songs.size &&
+            !sameTracks(o, songs),
+        ).length;
+        return ended >= SURE_SITTINGS || ended > passed;
+      }),
+    );
+  }
+  return repeated;
+}
+
+function sameTracks(a: Set<number>, b: Set<number>): boolean {
+  const both = shared(a, b);
+  return both >= SAME_TRACKS * (a.size + b.size - both);
+}
+
+/** How many songs are in both. */
+function shared(a: Set<number>, b: Set<number>): number {
+  return [...a].filter((song) => b.has(song)).length;
 }
 
 type Found = Pick<AlbumListen, "streams" | "tracks" | "heard">;
