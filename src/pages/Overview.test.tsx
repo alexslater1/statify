@@ -137,6 +137,21 @@ describe("Overview", () => {
       );
     });
 
+    it("says which dates' albums are worked out", () => {
+      const account = historyFile("account", 0, [
+        stream("2025-03-01 10:00", "A"),
+      ]);
+      const history = extendedFile("history", "Audio_2025", rows);
+      expect(overview(history, account)).toContain("is from account data");
+      expect(overview(history)).not.toContain("is from account data");
+      expect(
+        overviewOf({ first: "2025-03-01", last: "2025-03-01" }, [
+          history,
+          account,
+        ]),
+      ).toContain("albums in full in these dates. Your listening from");
+    });
+
     it("asks for extended history, which names albums", () => {
       expect(overview(older)).toContain(
         "To see the albums you've listened to in full, add your Extended streaming history.",

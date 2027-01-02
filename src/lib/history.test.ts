@@ -31,6 +31,7 @@ describe("buildHistory", () => {
         album: null,
         edition: null,
         shuffle: null,
+        guessed: true,
       },
       {
         time: Date.UTC(2025, 6, 1, 23, 30),
@@ -42,6 +43,7 @@ describe("buildHistory", () => {
         album: null,
         edition: null,
         shuffle: null,
+        guessed: true,
       },
     ]);
   });

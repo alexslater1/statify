@@ -1,4 +1,5 @@
 import { addDays, formatLocal, toLocal } from "./dates.ts";
+import { guessAlbums } from "./guess.ts";
 import { albumTitle, isNamedAlbum, matchKey, songTitle } from "./names.ts";
 import { foldSingles } from "./singles.ts";
 import type { Range } from "./spotify/exports.ts";
@@ -33,13 +34,18 @@ export interface Stream {
   song: number;
   ms: number; // how long it played
   /**
-   * null if the export doesn't say, like all account data, or if it's a single
-   * that isn't on an album (see foldSingles).
+   * null if the export doesn't say, or if it's a single that isn't on an album
+   * (see foldSingles).
    */
   album: number | null;
   /** Which edition of the album, with an ID no other album's shares. */
   edition: number | null;
   shuffle: boolean | null; // null if the export doesn't say
+  /**
+   * Whether it's from account data, which doesn't say the album or shuffle, so
+   * they're worked out from the rest of the history (see guessAlbums).
+   */
+  guessed: boolean;
 }
 
 /** Spotify counts a stream as a play once it passes 30 seconds. */
@@ -154,8 +160,12 @@ export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
       album,
       edition,
       shuffle: r.shuffle ?? null,
+      guessed: r.album === undefined,
     });
   }
+
+  const kept = foldSingles(streams, songs, albums, notSingles);
+  guessAlbums(streams);
 
   const localGaps = gaps.map(({ from, to }) => ({
     from: formatLocal(toLocal(from)),
@@ -177,7 +187,7 @@ export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
     streams,
     artists,
     songs,
-    albums: foldSingles(streams, songs, albums, notSingles),
+    albums: kept,
     gaps: localGaps,
     missingDays: [...new Set(missingDays)].sort(),
   };

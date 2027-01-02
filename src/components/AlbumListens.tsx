@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import {
   countOf,
+  formatDays,
   formatList,
   formatNumber,
   formatPercent,
@@ -13,7 +14,7 @@ import {
   topAlbums,
   type AlbumListen,
 } from "../lib/stats/albums.ts";
-import type { Period } from "../lib/stats/period.ts";
+import { inPeriod, type Period } from "../lib/stats/period.ts";
 import type { Bucket } from "../lib/stats/series.ts";
 import { Card } from "./Card.tsx";
 import { MonthColumns } from "./MonthColumns.tsx";
@@ -54,6 +55,11 @@ export function AlbumListens({
     return byMonth;
   }, [listens]);
 
+  const guessed = useMemo(
+    () => history.streams.filter((s) => s.guessed && inPeriod(s.day, period)),
+    [history, period],
+  );
+
   if (!exports.some((ex) => ex.extended)) {
     return (
       <p className="lede">
@@ -71,11 +77,15 @@ export function AlbumListens({
       {outdated.length === 1 ? "it" : "them"}.
     </p>
   );
+  const guesses =
+    guessed.length > 0
+      ? `Your listening from ${formatDays(guessed[0].day, guessed[guessed.length - 1].day)} is from account data, which doesn't name albums. They're worked out from the ones you'd played before, so new albums are missing.`
+      : undefined;
   if (listens.length === 0) {
     return (
       addAgain || (
         <p className="lede">
-          You didn't listen to any albums in full in these dates.
+          You didn't listen to any albums in full in these dates. {guesses}
         </p>
       )
     );
@@ -98,14 +108,7 @@ export function AlbumListens({
           },
         ]}
       />
-      <Card
-        title="Album listens per month"
-        sub={
-          exports.every((ex) => ex.extended)
-            ? undefined
-            : "Only from your extended history, since account data doesn't name albums."
-        }
-      >
+      <Card title="Album listens per month" sub={guesses}>
         <MonthColumns
           label="Albums listened to in full each month"
           months={months}
