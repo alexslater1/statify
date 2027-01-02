@@ -52,6 +52,7 @@ beforeAll(async () => {
     insert into statify.export_files values
       (1, '2026-09/StreamingHistory_music_0.json', 'old'),
       (2, '2026-09/StreamingHistory_music_0.json', 'new');
+    insert into statify.real_albums (content) values ('albums');
   `);
 });
 
@@ -140,6 +141,27 @@ describe("someone logged in", () => {
     ]);
     const exports = "select id from statify.exports";
     expect((await runAs(alex, FINISH, exports)).rows).toEqual([{ id: 2 }]);
+  });
+});
+
+describe("real albums", () => {
+  const read = "select content from statify.real_albums";
+
+  it("can be read by anyone logged in, but not by a visitor", async () => {
+    for (const person of [alex, sam]) {
+      expect((await runAs(person, read)).rows).toEqual([{ content: "albums" }]);
+    }
+    await expect(runAs(visitor, read)).rejects.toThrow("permission denied");
+  });
+
+  it.each([
+    "insert into statify.real_albums (content) values ('x')",
+    "update statify.real_albums set content = 'x'",
+    "delete from statify.real_albums",
+  ])("can't be changed by anyone with: %s", async (query) => {
+    for (const person of [visitor, alex, sam]) {
+      await expect(runAs(person, query)).rejects.toThrow("permission denied");
+    }
   });
 });
 

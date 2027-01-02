@@ -79,7 +79,7 @@ export function AlbumListens({
   );
   const guesses =
     guessed.length > 0
-      ? `Your listening from ${formatDays(guessed[0].day, guessed[guessed.length - 1].day)} is from account data, which doesn't name albums. They're worked out from the ones you'd played before, so new albums are missing.`
+      ? `Your listening from ${formatDays(guessed[0].day, guessed[guessed.length - 1].day)} is from account data, which doesn't name albums. They're worked out from the order you played songs in, so some could be wrong or missing.`
       : undefined;
   if (listens.length === 0) {
     return (

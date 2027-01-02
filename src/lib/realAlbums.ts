@@ -1,28 +1,13 @@
 import type { Album, Artist, Song, Stream } from "./history.ts";
-import { matchKey, songTitle, stemKey } from "./names.ts";
+import { isOtherRecording, matchKey, songTitle, stemKey } from "./names.ts";
 
-/** An album's real details, from MusicBrainz. Its editions share an ID. */
+/** What's really on an album, which scripts/albums.ts looks up. */
 export interface RealAlbum {
-  id: string;
   title: string;
   /** Album, EP or Single, then any others, such as Live or Compilation. */
   types: string[];
-  /** Such as 1997-05-21 or 1997. Empty if it isn't known. */
-  released: string;
-  /** One for each number of tracks, the most common first. */
-  editions: Edition[];
-}
-
-export interface Edition {
-  /** How many releases have this many tracks. */
-  releases: number;
-  tracks: Track[];
-}
-
-export interface Track {
-  title: string;
-  /** Milliseconds, or null if it isn't known. */
-  length: number | null;
+  /** The titles on each edition, in order, the most common edition first. */
+  tracklists: string[][];
 }
 
 /** The real albums behind those in the exports, which don't say what's on them. */
@@ -31,6 +16,19 @@ export interface RealAlbums {
   known: Map<string, RealAlbum>;
   /** Albums the exports don't name, with their artist as a matchKey. */
   added: { artist: string; album: RealAlbum }[];
+}
+
+/** As text, to keep in the database. */
+export function writeRealAlbums({ known, added }: RealAlbums): string {
+  return JSON.stringify({ known: [...known], added });
+}
+
+export function readRealAlbums(text: string): RealAlbums {
+  const { known, added } = JSON.parse(text) as {
+    known: [string, RealAlbum][];
+    added: RealAlbums["added"];
+  };
+  return { known: new Map(known), added };
 }
 
 export function realAlbumKey(artistKey: string, albumKey: string): string {
@@ -49,12 +47,6 @@ export interface RealTracks {
   sameAs: Map<number, number>;
 }
 
-/**
- * How long an edition has to be next to the most common one. Shorter ones
- * count, as the most common can have bonus tracks, but not half the album.
- */
-const USUAL_LENGTH = 0.5;
-
 // "Ash, Pt. 2", "Ash (Part 2)" or "Ash - Part 2"
 const PART = /\s*(?:-\s*|[([])?\b(?:part|pt)\b\.?\s*(\w+)[)\]]?/gi;
 // A new version of the whole album, as in "Ash - 2019 Mix" or "2019 Digital
@@ -66,6 +58,48 @@ const withPart = (title: string) => title.replace(PART, " part $1");
 /** A track's title for matching, without tags such as "Live" or "feat. X". */
 export function trackKey(title: string): string {
   return stemKey(withPart(title));
+}
+
+/**
+ * How alike two titles have to be to be the same song spelled differently. In
+ * 1,600 albums, every pair this close that didn't match exactly was one song.
+ */
+const ALIKE = 0.75;
+
+const NUMBERS = new Map(
+  ["one first", "two second", "three third", "four fourth", "five fifth"]
+    .concat(["six sixth", "seven seventh", "eight eighth", "nine ninth"])
+    .flatMap((words, i) =>
+      words.split(" ").map((word): [string, string] => [word, `${i + 1}`]),
+    ),
+);
+
+/** A title for likeness, with "Fourth", "4th" and "Four" all as "4". */
+function looseKey(title: string): string {
+  return matchKey(
+    title
+      .replace(/\s(?:feat\.?|featuring)\s.*$/i, "")
+      .replace(/&/g, " and ")
+      .replace(/\b(\d+)(?:st|nd|rd|th)\b/gi, "$1")
+      .replace(/\p{L}+/gu, (word) => NUMBERS.get(word.toLowerCase()) ?? word),
+  );
+}
+
+/** How alike two looseKeys are, from 0 to 1. */
+function likeness(a: string, b: string): number {
+  // "Lanterns 1" and "Lanterns 2" are close, but not the same song
+  if (a.replace(/\D/g, "") !== b.replace(/\D/g, "")) return 0;
+  // The fewest letters to add, remove or change to get from one to the other
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 0; i < a.length; i++) {
+    const next = [i + 1];
+    for (let j = 0; j < b.length; j++) {
+      const changed = row[j] + (a[i] === b[j] ? 0 : 1);
+      next.push(Math.min(changed, row[j + 1] + 1, next[j] + 1));
+    }
+    row = next;
+  }
+  return 1 - row[b.length] / Math.max(a.length, b.length);
 }
 
 /** The same, but a live version or a demo doesn't match the original. */
@@ -139,7 +173,7 @@ export function songsOn({ tracklists, sameAs }: RealTracks): Set<number> {
 }
 
 function realTracks(
-  { types, editions }: RealAlbum,
+  { types, tracklists }: RealAlbum,
   songs: Song[],
   played = new Set<number>(), // from this album
 ): RealTracks {
@@ -155,7 +189,8 @@ function realTracks(
   }
 
   const sameAs = new Map<number, number>();
-  const idOf = new Map<string, number>(); // by recordingKey
+  const idOf = respelled(tracklists.flat(), songs, played); // by recordingKey
+  let unplayed = 0;
   const find = (title: string) => {
     const key = recordingKey(title);
     let id = idOf.get(key);
@@ -171,19 +206,56 @@ function realTracks(
       const [song, ...others] = original
         ? same
         : new Set([...versions, ...same]);
-      id = song ?? -1 - idOf.size;
+      id = song ?? --unplayed;
       idOf.set(key, id);
       for (const other of others) sameAs.set(other, id);
     }
     return id;
   };
 
-  const length = USUAL_LENGTH * (editions[0]?.tracks.length ?? 0);
   return {
     types,
-    tracklists: editions
-      .filter(({ tracks }) => tracks.length >= length)
-      .map(({ tracks }) => new Set(tracks.map(({ title }) => find(title)))),
+    tracklists: tracklists.map((titles) => new Set(titles.map(find))),
     sameAs,
   };
+}
+
+/**
+ * Songs played from an album that are on it with another spelling, such as
+ * "Fourth Lantern" and "4th Lantern", by the recordingKey of the real title.
+ * Only for titles and songs with no exact match.
+ */
+function respelled(
+  titles: string[],
+  songs: Song[],
+  played: Set<number>,
+): Map<string, number> {
+  const found = new Map<string, number>();
+  const real = new Set(titles.map(trackKey));
+  const own = songs.filter(({ id }) => played.has(id));
+  const ownKeys = new Set(own.map(({ title }) => trackKey(title)));
+  const left = own.filter(
+    ({ title }) => !real.has(trackKey(title)) && !isOtherRecording(title),
+  );
+  if (left.length === 0) return found;
+
+  const pairs = [...new Map(titles.map((t) => [recordingKey(t), t]))]
+    .filter(([, title]) => !ownKeys.has(trackKey(title)))
+    .flatMap(([key, title]) => {
+      const loose = looseKey(title);
+      return left.map((song) => ({
+        key,
+        song: song.id,
+        alike: likeness(loose, looseKey(song.title)),
+      }));
+    })
+    .filter(({ alike }) => alike >= ALIKE)
+    .toSorted((a, b) => b.alike - a.alike);
+  const used = new Set<number>();
+  for (const { key, song } of pairs) {
+    if (found.has(key) || used.has(song)) continue;
+    found.set(key, song);
+    used.add(song);
+  }
+  return found;
 }

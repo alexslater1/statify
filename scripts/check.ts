@@ -1,6 +1,6 @@
 import { isOtherRecording } from "../src/lib/names.ts";
-import { trackKey, type RealAlbum } from "../src/lib/realAlbums.ts";
-import { titleKey } from "./catalogue.ts";
+import { trackKey } from "../src/lib/realAlbums.ts";
+import { titleKey, type FoundAlbum } from "./catalogue.ts";
 
 /** A song played from an album. */
 export interface PlayedSong {
@@ -46,7 +46,7 @@ const ENOUGH_LENGTHS = 5;
 export function checkAlbum(
   title: string,
   played: PlayedSong[],
-  real: RealAlbum,
+  real: FoundAlbum,
 ): Check {
   const tracks = new Map<string, number[]>();
   for (const { title, length } of real.editions.flatMap((e) => e.tracks)) {

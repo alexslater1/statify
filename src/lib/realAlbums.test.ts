@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { albumStreams } from "../test/fixtures.ts";
 import { buildHistory } from "./history.ts";
-import type { RealAlbum, RealAlbums } from "./realAlbums.ts";
+import {
+  readRealAlbums,
+  writeRealAlbums,
+  type RealAlbum,
+  type RealAlbums,
+} from "./realAlbums.ts";
 import type { StreamRecord } from "./spotify/files.ts";
 import { findAlbumListens } from "./stats/albums.ts";
 import { findEps } from "./stats/eps.ts";
@@ -10,16 +15,10 @@ const TRACKS = [..."ABCDEFGHIJ"];
 const at = "2025-01-01 10:00";
 const later = "2025-06-01 10:00";
 
-const real = (editions: string[][], more: Partial<RealAlbum> = {}) => ({
-  id: "a",
+const real = (tracklists: string[][], types = ["Album"]): RealAlbum => ({
   title: "Night Shift",
-  types: ["Album"],
-  released: "2020",
-  editions: editions.map((tracks) => ({
-    releases: 1,
-    tracks: tracks.map((title) => ({ title, length: null })),
-  })),
-  ...more,
+  types,
+  tracklists,
 });
 const known = (album: RealAlbum): RealAlbums => ({
   known: new Map([["thetestpilots/nightshift", album]]),
@@ -68,14 +67,39 @@ describe("counting listens to real albums", () => {
     ]);
   });
 
-  it("takes any edition, but not one that's under half the album", () => {
-    const album = real([[...TRACKS, "K", "L", "M"], TRACKS, ["A", "B", "C"]]);
+  it("takes any edition", () => {
+    const album = real([[...TRACKS, "K", "L", "M"], TRACKS]);
     expect(listens(known(album), albumStreams(at, TRACKS))).toEqual([
       "Night Shift 10/10",
     ]);
-    expect(listens(known(album), albumStreams(at, ["A", "B", "C"]))).toEqual(
-      [],
+  });
+
+  it("matches songs that are spelled differently", () => {
+    const spellings = [
+      ["Fourth Time Lucky", "4th Time Lucky"],
+      ["Salt & Sand", "Salt and Sand"],
+      ["Diamonds featuring Jo Example", "Diamonds"],
+      ["Losin' My Way", "Losing My Way"],
+    ];
+    const played = albumStreams(
+      at,
+      spellings.map(([title]) => title),
     );
+    const album = real([spellings.map(([, title]) => title)]);
+    expect(listens(known(album), played)).toEqual(["Night Shift 4/4"]);
+  });
+
+  it("doesn't take another song for a different spelling", () => {
+    for (const [title, other] of [
+      ["Lantern 1", "Lantern 2"],
+      ["Paper Moon", "Harvest Moon"],
+      ["Sundial - Demo", "Sundials"],
+    ]) {
+      const played = albumStreams(at, ["A", "B", "C", title]);
+      expect(
+        listens(known(real([["A", "B", "C", "D", other]])), played),
+      ).toEqual([]);
+    }
   });
 
   it("counts a new mix or master as the track it's of", () => {
@@ -106,7 +130,7 @@ describe("counting listens to real albums", () => {
       TRACKS.map((t) => `${t} - Live at the Hall`),
     );
     const studio = albumStreams(later, TRACKS, { album: "Sundials" });
-    const album = real([TRACKS], { types: ["Album", "Live"] });
+    const album = real([TRACKS], ["Album", "Live"]);
     expect(listens(known(album), live, studio)).toEqual([
       "Night Shift 10/10",
       "Sundials 10/10",
@@ -116,12 +140,20 @@ describe("counting listens to real albums", () => {
   it("goes by its real type for EPs", () => {
     const eps = (types: string[]) => {
       const streams = albumStreams(at, TRACKS.slice(0, 5));
-      const album = known(real([TRACKS.slice(0, 5)], { types }));
+      const album = known(real([TRACKS.slice(0, 5)], types));
       return findEps(buildHistory(streams, [], album)).size;
     };
     expect(eps(["Album"])).toBe(0);
     expect(eps(["EP"])).toBe(1);
   });
+});
+
+it("is the same after being kept as text", () => {
+  const albums = {
+    ...known(real([TRACKS])),
+    ...{ added: added(real([TRACKS])).added },
+  };
+  expect(readRealAlbums(writeRealAlbums(albums))).toEqual(albums);
 });
 
 describe("albums the exports don't name", () => {

@@ -8,6 +8,7 @@ import { TooltipProvider } from "./components/TooltipProvider.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { useHash } from "./components/useHash.ts";
 import { account } from "./data/exports.ts";
+import { useRealAlbums } from "./data/useRealAlbums.ts";
 import { useSync } from "./data/useSync.ts";
 import { useName, useUser } from "./data/useUser.ts";
 import { buildLibrary } from "./lib/library.ts";
@@ -49,9 +50,14 @@ function Stats({ userId }: { userId: string }) {
     changes,
     reopen,
   );
+  const realAlbums = useRealAlbums();
+  const opening = exports === null || realAlbums === undefined;
   const library = useMemo(
-    () => (exports?.length ? buildLibrary(exports) : null),
-    [exports],
+    () =>
+      exports?.length && realAlbums !== undefined
+        ? buildLibrary(exports, realAlbums ?? undefined)
+        : null,
+    [exports, realAlbums],
   );
   const hash = useHash();
   const path = pagePath(hash);
@@ -131,7 +137,7 @@ function Stats({ userId }: { userId: string }) {
       />
       <main ref={main} tabIndex={-1}>
         {syncState && <SyncStatus state={syncState} onRetry={retry} />}
-        {exports === null ? (
+        {opening ? (
           <p className="lede opening">Opening your data…</p>
         ) : view === null ? (
           <Welcome onAdd={add} reading={reading} notice={notice} />

@@ -1,10 +1,29 @@
 import { matchKey } from "../src/lib/names.ts";
-import {
-  trackKey,
-  type Edition,
-  type RealAlbum,
-  type Track,
-} from "../src/lib/realAlbums.ts";
+import { trackKey } from "../src/lib/realAlbums.ts";
+
+/** An album's details on MusicBrainz. Its editions share an ID. */
+export interface FoundAlbum {
+  id: string;
+  title: string;
+  /** Album, EP or Single, then any others, such as Live or Compilation. */
+  types: string[];
+  /** Such as 1997-05-21 or 1997. Empty if it isn't known. */
+  released: string;
+  /** One for each number of tracks, the most common first. */
+  editions: Edition[];
+}
+
+export interface Edition {
+  /** How many releases have this many tracks. */
+  releases: number;
+  tracks: Track[];
+}
+
+export interface Track {
+  title: string;
+  /** Milliseconds, or null if it isn't known. */
+  length: number | null;
+}
 
 /** Asks MusicBrainz for a path, such as "release", with a search. */
 export type Ask = <Answer>(
@@ -46,7 +65,7 @@ interface Release {
   media: { tracks?: Track[] }[];
 }
 
-type Candidate = Omit<RealAlbum, "editions">;
+type Candidate = Omit<FoundAlbum, "editions">;
 
 /** How many albums to search for in one request. */
 export const BATCH = 10;
@@ -67,7 +86,7 @@ const WORST_FIT = 0.5;
 export async function findAlbums(
   played: PlayedAlbum[],
   ask: Ask,
-): Promise<(RealAlbum | null)[]> {
+): Promise<(FoundAlbum | null)[]> {
   const { "release-groups": groups } = await ask<{
     "release-groups": FoundGroup[];
   }>("release-group", {
@@ -79,7 +98,7 @@ export async function findAlbums(
       .join(" OR "),
   });
 
-  const found: (RealAlbum | null)[] = [];
+  const found: (FoundAlbum | null)[] = [];
   for (const album of played) {
     const named = groups
       .filter((g) => isBy(g, album.artist) && isSameTitle(g.title, album.title))
@@ -102,13 +121,13 @@ export async function findNewAlbums(
   artist: string,
   songs: string[],
   ask: Ask,
-): Promise<RealAlbum[]> {
+): Promise<FoundAlbum[]> {
   const candidates = (await findBySongs(artist, songs, ask)).filter(
     ({ types }) =>
       types.length === 1 && (types[0] === "Album" || types[0] === "EP"),
   );
   const left = new Set(songs.map(trackKey));
-  const found: RealAlbum[] = [];
+  const found: FoundAlbum[] = [];
   for (const candidate of candidates.slice(0, MAX_TRIES)) {
     if (left.size < NEW_ALBUM_SONGS) break;
     const album = await loadEditions(candidate, ask);
@@ -125,7 +144,7 @@ async function findRenamed(
   { artist, title, songs }: PlayedAlbum,
   tried: Candidate[],
   ask: Ask,
-): Promise<RealAlbum | null> {
+): Promise<FoundAlbum | null> {
   // With only a few songs, too many albums would fit
   if (songs.length < NEW_ALBUM_SONGS) return null;
   const key = titleKey(title);
@@ -192,9 +211,9 @@ async function bestFit(
   candidates: Candidate[],
   songs: string[],
   ask: Ask,
-): Promise<RealAlbum | null> {
+): Promise<FoundAlbum | null> {
   const keys = new Set(songs.map(trackKey));
-  let best: RealAlbum | null = null;
+  let best: FoundAlbum | null = null;
   let bestShare = 0;
   for (const candidate of candidates.slice(0, MAX_TRIES)) {
     const album = await loadEditions(candidate, ask);
@@ -212,7 +231,7 @@ async function bestFit(
 async function loadEditions(
   candidate: Candidate,
   ask: Ask,
-): Promise<RealAlbum> {
+): Promise<FoundAlbum> {
   const { releases } = await ask<{ releases: Release[] }>("release", {
     "release-group": candidate.id,
     status: "official",
@@ -246,7 +265,7 @@ function lengthsIn(tracks: Track[]): number {
   return tracks.filter(({ length }) => length !== null).length;
 }
 
-function tracksOf({ editions }: RealAlbum): Set<string> {
+function tracksOf({ editions }: FoundAlbum): Set<string> {
   return new Set(
     editions.flatMap(({ tracks }) => tracks.map((t) => trackKey(t.title))),
   );

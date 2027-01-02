@@ -1,7 +1,8 @@
 // Finds the real album behind each one in the exports in data/, with its full
 // track list, and saves them in data/albums.json. Stop it at any time: it
 // carries on from there when it's next run. Each is checked against the songs
-// played, and `npm run albums -- --check` only does that.
+// played, and the ones that fit go in data/albums.sql, to put in the database.
+// `npm run albums -- --check` only does that part.
 import {
   existsSync,
   readdirSync,
@@ -17,11 +18,12 @@ import {
 } from "../src/lib/history.ts";
 import { buildLibrary } from "../src/lib/library.ts";
 import { matchKey } from "../src/lib/names.ts";
+import { pack } from "../src/lib/pack.ts";
 import { loadExports } from "../src/lib/spotify/exports.ts";
 import {
   realAlbumKey,
   trackKey,
-  type RealAlbum,
+  writeRealAlbums,
 } from "../src/lib/realAlbums.ts";
 import { songLength } from "../src/lib/stats/eps.ts";
 import { count } from "../src/lib/stats/top.ts";
@@ -30,18 +32,21 @@ import {
   findAlbums,
   findNewAlbums,
   NEW_ALBUM_SONGS,
+  type FoundAlbum,
 } from "./catalogue.ts";
 import { checkAlbum, type PlayedSong } from "./check.ts";
 import { askMusicBrainz } from "./musicbrainz.ts";
+import { toRealAlbum } from "./tracklists.ts";
 
 const DATA = new URL("../data/", import.meta.url);
 const SAVED = new URL("albums.json", DATA);
+const SQL = new URL("albums.sql", DATA);
 
 interface Saved {
   /** By artist and title, as matchKeys. Null if MusicBrainz doesn't have it. */
-  albums: Record<string, RealAlbum | null>;
+  albums: Record<string, FoundAlbum | null>;
   /** Albums the exports don't name, by artist, as a matchKey. */
-  newAlbums: Record<string, RealAlbum[]>;
+  newAlbums: Record<string, FoundAlbum[]>;
   /** The keys of `albums` that don't fit what's been played well enough. */
   doubtful: string[];
   /** The IDs of those in `newAlbums` that don't. */
@@ -60,6 +65,7 @@ if (!process.argv.includes("--check")) {
   await addAlbums();
 }
 checkAll();
+await writeSql();
 
 async function addNewAlbums() {
   console.log(`${unnamed.length} artists with songs that have no album`);
@@ -117,7 +123,7 @@ function checkAll() {
     title: string,
     artist: string,
     songs: PlayedSong[],
-    real: RealAlbum,
+    real: FoundAlbum,
   ) => {
     const { on, same, lengths, ok } = checkAlbum(title, songs, real);
     counts[!ok ? "doubtful" : lengths > 0 ? "fits" : "songsOnly"]++;
@@ -151,7 +157,28 @@ function checkAll() {
   );
 }
 
-function hasTrack({ editions }: RealAlbum, title: string): boolean {
+/** Writes the SQL that puts every album that isn't doubtful in the database. */
+async function writeSql() {
+  const doubtful = new Set([...saved.doubtful, ...saved.doubtfulNew]);
+  const known = Object.entries(saved.albums).flatMap(([key, found]) =>
+    found && !doubtful.has(key) ? [[key, toRealAlbum(found)] as const] : [],
+  );
+  const added = Object.entries(saved.newAlbums).flatMap(([artist, albums]) =>
+    albums
+      .filter(({ id }) => !doubtful.has(id))
+      .map((found) => ({ artist, album: toRealAlbum(found) })),
+  );
+  const content = await pack(writeRealAlbums({ known: new Map(known), added }));
+  writeFileSync(
+    SQL,
+    `insert into statify.real_albums (content) values ('${content}')
+on conflict (id) do update set content = excluded.content, updated_at = now();
+`,
+  );
+  console.log(`Wrote ${known.length + added.length} albums to data/albums.sql`);
+}
+
+function hasTrack({ editions }: FoundAlbum, title: string): boolean {
   const key = trackKey(title);
   return editions.some(({ tracks }) =>
     tracks.some((track) => trackKey(track.title) === key),

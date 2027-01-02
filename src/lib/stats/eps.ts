@@ -11,8 +11,9 @@ const EP_MS = 30 * 60_000;
 
 /**
  * The IDs of the albums that are EPs: 4 to 6 tracks and under 30 minutes, or
- * called an EP, unless it's known what they really are. Spotify doesn't say, so this goes by the tracks that have been
- * played, and an album with only a few played looks like an EP.
+ * called an EP, unless it's known what they really are. Spotify doesn't say, so
+ * this goes by the tracks that have been played, and an album with only a few
+ * played looks like an EP.
  */
 export function findEps({ streams, albums }: History): Set<number> {
   // How often each song on each album was played for each length of time

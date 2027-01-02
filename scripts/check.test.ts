@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { RealAlbum } from "../src/lib/realAlbums.ts";
+import type { FoundAlbum } from "./catalogue.ts";
 import { checkAlbum } from "./check.ts";
 
 const MINUTE = 60_000;
 const TITLES = ["Ash", "Birch", "Cedar", "Dogwood", "Elm"];
 
-const real = (tracks: [string, number | null][]): RealAlbum => ({
+const real = (tracks: [string, number | null][]): FoundAlbum => ({
   id: "a",
   title: "Lanterns",
   types: ["Album"],
