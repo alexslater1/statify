@@ -2,6 +2,11 @@ import { addDays, formatLocal, toLocal } from "./dates.ts";
 import { guessAlbums } from "./guess.ts";
 import { albumTitle, isNamedAlbum, matchKey, songTitle } from "./names.ts";
 import { foldSingles } from "./singles.ts";
+import {
+  addRealAlbums,
+  type RealAlbums,
+  type RealTracks,
+} from "./realAlbums.ts";
 import type { Range } from "./spotify/exports.ts";
 import type { StreamRecord } from "./spotify/files.ts";
 import { hasKnownArtist } from "./spotify/merge.ts";
@@ -24,6 +29,7 @@ export interface Album {
   key: string; // see matchKey; only unique for one artist
   title: string; // the newest spelling, without tags like "Deluxe Edition"
   artist: number;
+  real?: RealTracks; // if it's known what's on it
 }
 
 export interface Stream {
@@ -71,9 +77,13 @@ export interface History {
  * time, and each song, album and artist matched across spellings and given an
  * ID. Songs and albums by different artists never match, even with the same
  * title. Singles count as part of the album they're on. `gaps` are from
- * findGaps.
+ * findGaps, and `real` is what's known about the albums.
  */
-export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
+export function buildHistory(
+  records: StreamRecord[],
+  gaps: Range[],
+  real?: RealAlbums,
+): History {
   const artists: Artist[] = [];
   const songs: Song[] = [];
   const albums: Album[] = [];
@@ -165,7 +175,8 @@ export function buildHistory(records: StreamRecord[], gaps: Range[]): History {
   }
 
   const kept = foldSingles(streams, songs, albums, notSingles);
-  guessAlbums(streams);
+  if (real) addRealAlbums(streams, artists, songs, kept, real);
+  guessAlbums(streams, kept);
 
   const localGaps = gaps.map(({ from, to }) => ({
     from: formatLocal(toLocal(from)),

@@ -125,6 +125,15 @@ describe("findAlbums", () => {
     expect((await findAlbums([played], ask))[0]?.id).toBe("a");
   });
 
+  it("prefers the closest title to a box set it's in", async () => {
+    const { ask } = musicBrainz(
+      [group("box", "Lanterns St. / Sundials"), group("a", "Lanterns St.")],
+      { box: [[...SONGS, "Fir", "Gorse"]], a: [SONGS] },
+    );
+    const street = { ...played, title: "Lanterns Street" };
+    expect((await findAlbums([street], ask))[0]?.id).toBe("a");
+  });
+
   it("gives null rather than another artist's or a different album", async () => {
     const other = { "artist-credit": [{ name: "Al Placeholder" }] };
     const { ask } = musicBrainz(

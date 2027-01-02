@@ -1,4 +1,4 @@
-import { isPlay, type History, type Stream } from "../history.ts";
+import { isPlay, type Album, type History, type Stream } from "../history.ts";
 import { isOtherRecording } from "../names.ts";
 import { EP_TRACKS } from "./eps.ts";
 import { inPeriod, streamsIn, type Period } from "./period.ts";
@@ -21,6 +21,8 @@ const MAX_ALBUM_PAUSE = 2 * 60 * 60_000;
 const MAX_SHUFFLED = 0.2;
 /** Albums with fewer have hardly been played. EPs can have fewer. */
 const MIN_TRACKS = 5;
+/** The same when it's known what's on it, as some have a few long tracks. */
+const MIN_REAL_TRACKS = 3;
 /**
  * How many songs make a whole album, however long its longest edition is. With
  * fewer, it could be an album that's only been played part of the way through.
@@ -36,7 +38,10 @@ export interface AlbumListen {
   album: number;
   day: string; // when it started, local "YYYY-MM-DD"
   streams: Stream[]; // the plays of its tracks
-  /** The songs on the edition it's counted against. */
+  /**
+   * The songs on the edition it's counted against. Ones that have never been
+   * played have IDs below 0.
+   */
   tracks: Set<number>;
   /** The songs on any edition that were played. */
   heard: Set<number>;
@@ -46,8 +51,8 @@ export interface AlbumListen {
  * Every time an album was listened to, in the order they started: at least 80%
  * of its tracks played in one sitting, not on shuffle.
  *
- * Spotify doesn't say what's on an album, so its tracks are the ones that have
- * ever been played from it. Editions count as one album, and hearing any
+ * If it isn't known what's really on an album, its tracks are the ones that
+ * have ever been played from it. Editions count as one album, and hearing any
  * edition is enough, so leaving out a deluxe edition's extra tracks is fine if
  * the standard one is in the history too. Extra tracks are often added without
  * changing the album's name, so leaving out demos and live versions is fine too,
@@ -57,7 +62,7 @@ export interface AlbumListen {
  * EPs count too, if they're in `eps` (see findEps) or have enough tracks.
  */
 export function findAlbumListens(
-  { streams, songs }: History,
+  { streams, songs, albums }: History,
   eps = new Set<number>(),
 ): AlbumListen[] {
   const plays = streams.filter(isPlay);
@@ -68,13 +73,28 @@ export function findAlbumListens(
   const tracklists = albumTracklists(plays, runs, extras, eps);
   return runs
     .flatMap(({ album, streams }) =>
-      listensIn(streams, tracklists.get(album)!).map((listen) => ({
+      listensIn(
+        streams,
+        realTracklists(albums[album], eps) ?? tracklists.get(album)!,
+        albums[album].real?.sameAs,
+      ).map((listen) => ({
         album,
         day: listen.streams[0].day,
         ...listen,
       })),
     )
     .sort((a, b) => a.streams[0].time - b.streams[0].time);
+}
+
+/** What's really on an album, if that's known. */
+function realTracklists(
+  { id, real }: Album,
+  eps: Set<number>,
+): Set<number>[] | undefined {
+  const min = eps.has(id) ? EP_TRACKS.min : MIN_REAL_TRACKS;
+  return real?.tracklists
+    .filter(({ size }) => size >= min)
+    .toSorted((a, b) => b.size - a.size);
 }
 
 interface Run {
@@ -134,8 +154,9 @@ function albumTracklists(
 
   const playedThrough = new Set<number>();
   for (const { album, streams } of runs) {
-    const editions = albums.get(album)!;
-    if (editions.size === 1) continue;
+    const editions = albums.get(album);
+    // Ones only known from what's really on them have none
+    if (!editions || editions.size === 1) continue;
     for (const [edition, songs] of editions) {
       const own = streams.filter((s) => s.edition === edition);
       if (!playedThrough.has(edition) && isListen(own, songs)) {
@@ -229,14 +250,26 @@ function shared(a: Set<number>, b: Set<number>): number {
 type Found = Pick<AlbumListen, "streams" | "tracks" | "heard">;
 
 /** The listens in one run, which has more than one if the album was repeated. */
-function listensIn(run: Stream[], tracklists: Set<number>[]): Found[] {
+function listensIn(
+  run: Stream[],
+  tracklists: Set<number>[],
+  sameAs?: Map<number, number>,
+): Found[] {
+  const songOf = (s: Stream) => sameAs?.get(s.song) ?? s.song;
+  // The plays as a listen of the longest edition they cover, if they do
+  const asListen = (streams: Stream[]): Found | null => {
+    const tracks = tracklists.find((songs) => isListen(streams, songs, songOf));
+    return tracks
+      ? { streams, tracks, heard: new Set(streams.map(songOf)) }
+      : null;
+  };
   const listens: Found[] = [];
   let streams: Stream[] = [];
   let heard = new Set<number>();
   for (const s of run) {
-    if (heard.has(s.song)) {
+    if (heard.has(songOf(s))) {
       // Going back to one song isn't starting again, unless the rest is done
-      const listen = asListen(streams, tracklists);
+      const listen = asListen(streams);
       if (listen) {
         listens.push(listen);
         streams = [];
@@ -244,34 +277,32 @@ function listensIn(run: Stream[], tracklists: Set<number>[]): Found[] {
       }
     }
     streams.push(s);
-    heard.add(s.song);
+    heard.add(songOf(s));
   }
-  const last = asListen(streams, tracklists);
+  const last = asListen(streams);
   if (last) {
     listens.push(last);
   } else if (listens.length > 0 && !isShuffled(streams)) {
     // Not enough for another, so it's the end of the one before
     const before = listens[listens.length - 1];
-    const whole = asListen([...before.streams, ...streams], tracklists);
+    const whole = asListen([...before.streams, ...streams]);
     if (whole) listens[listens.length - 1] = whole;
   }
   return listens;
 }
 
-/** The plays as a listen of the longest edition they cover, if they do. */
-function asListen(streams: Stream[], tracklists: Set<number>[]): Found | null {
-  const tracks = tracklists.find((songs) => isListen(streams, songs));
-  return tracks
-    ? { streams, tracks, heard: new Set(streams.map((s) => s.song)) }
-    : null;
-}
-
-function isListen(streams: Stream[], tracks: Set<number>): boolean {
+function isListen(
+  streams: Stream[],
+  tracks: Set<number>,
+  songOf = (s: Stream) => s.song,
+): boolean {
   const heard = new Set<number>();
   const unshuffled = new Set<number>(); // the ones heard with shuffle off
   for (const s of streams) {
-    if (tracks.has(s.song)) heard.add(s.song);
-    if (tracks.has(s.song) && s.shuffle === false) unshuffled.add(s.song);
+    const song = songOf(s);
+    if (!tracks.has(song)) continue;
+    heard.add(song);
+    if (s.shuffle === false) unshuffled.add(song);
   }
   const enough = HEARD * tracks.size;
   return (

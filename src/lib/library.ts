@@ -1,4 +1,5 @@
 import { buildHistory, type History } from "./history.ts";
+import type { RealAlbums } from "./realAlbums.ts";
 import type { Export, Range } from "./spotify/exports.ts";
 import { findGaps, mergeExports, type Overlap } from "./spotify/merge.ts";
 import { findAlbumListens, type AlbumListen } from "./stats/albums.ts";
@@ -17,10 +18,10 @@ export interface Library {
   period: Period | null;
 }
 
-export function buildLibrary(exports: Export[]): Library {
+export function buildLibrary(exports: Export[], real?: RealAlbums): Library {
   const { records, overlaps } = mergeExports(exports);
   const gaps = findGaps(exports);
-  const history = buildHistory(records, gaps);
+  const history = buildHistory(records, gaps, real);
   const period = history.streams.length > 0 ? wholeHistory(history) : null;
   const eps = findEps(history);
   const listens = findAlbumListens(history, eps);

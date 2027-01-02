@@ -1,4 +1,5 @@
-import { isPlay, type Stream } from "./history.ts";
+import { isPlay, type Album, type Stream } from "./history.ts";
+import { songsOn } from "./realAlbums.ts";
 import { count, topKey } from "./stats/top.ts";
 
 /** How many streams either side can show which album a song is from. */
@@ -10,25 +11,26 @@ const SAME_SITTING = 2 * 60 * 60_000;
  * Works out the album and shuffle of the `guessed` streams, which are from
  * account data, as it doesn't say. The rest of the history does, so a song's
  * album is one it's been played from before, and shuffle was off if it came
- * later on the album than the track before it. Songs that haven't been played
- * from an album before stay without one. Changes `streams`.
+ * later on the album than the track before it. Where it's known what's really on
+ * an album, that decides both. Songs that haven't been played from an album
+ * before, and aren't known to be on one, stay without one. Changes `streams`.
  */
-export function guessAlbums(streams: Stream[]): void {
+export function guessAlbums(streams: Stream[], albums: Album[]): void {
   if (!streams.some((s) => s.guessed)) return;
-  const known = knownAlbums(streams);
-  const order = albumOrder(streams);
+  const known = knownAlbums(streams, albums);
+  const order = albumOrder(streams, albums);
 
   streams.forEach((s, i) => {
-    const albums = s.guessed && known.get(s.song);
-    if (!albums) return;
+    const on = s.guessed && known.get(s.song);
+    if (!on) return;
     // A song can be on a few, like a compilation too. It's more likely from the
     // one the songs around it are on, or else the one it's played from most
     const scores = new Map<number, number>();
-    for (const [album, editions] of albums) {
+    for (const [album, editions] of on) {
       const plays = [...editions.values()].reduce((a, b) => a + b, 0);
       scores.set(album, plays / (plays + 1)); // under 1, so it only breaks ties
     }
-    if (albums.size > 1) {
+    if (on.size > 1) {
       for (const near of streams.slice(
         Math.max(0, i - NEARBY),
         i + NEARBY + 1,
@@ -45,7 +47,7 @@ export function guessAlbums(streams: Stream[]): void {
       }
     }
     s.album = topKey(scores)!;
-    s.edition = topKey(albums.get(s.album)!)!;
+    s.edition = topKey(on.get(s.album)!);
   });
 
   // The last play of each album so far
@@ -68,15 +70,23 @@ export function guessAlbums(streams: Stream[]): void {
 /** How often each song has been played from each edition of its albums. */
 function knownAlbums(
   streams: Stream[],
+  albums: Album[],
 ): Map<number, Map<number, Map<number, number>>> {
   const known = new Map<number, Map<number, Map<number, number>>>();
   for (const { song, album, edition, guessed } of streams) {
     if (guessed || album === null || edition === null) continue;
-    let albums = known.get(song);
-    if (!albums) known.set(song, (albums = new Map()));
-    let editions = albums.get(album);
-    if (!editions) albums.set(album, (editions = new Map()));
+    let on = known.get(song);
+    if (!on) known.set(song, (on = new Map()));
+    let editions = on.get(album);
+    if (!editions) on.set(album, (editions = new Map()));
     count(editions, edition);
+  }
+  for (const { id, real } of albums) {
+    for (const song of real ? songsOn(real) : []) {
+      let on = known.get(song);
+      if (!on) known.set(song, (on = new Map()));
+      if (!on.has(id)) on.set(id, new Map());
+    }
   }
   return known;
 }
@@ -84,9 +94,10 @@ function knownAlbums(
 /**
  * The order of each album's tracks, from which has been played after which with
  * shuffle off. Sittings with more of the album count for more, since a few
- * songs could have been picked in any order.
+ * songs could have been picked in any order. The real order is used if it's
+ * known.
  */
-function albumOrder(streams: Stream[]) {
+function albumOrder(streams: Stream[], albums: Album[]) {
   const sittings: { album: number; songs: Set<number>; time: number }[] = [];
   const latest = new Map<number, (typeof sittings)[number]>();
   for (const s of streams) {
@@ -118,7 +129,17 @@ function albumOrder(streams: Stream[]) {
     });
   }
   return {
-    inOrder: (album: number, a: number, b: number) =>
-      (pairs.get(key(album, a, b)) ?? 0) > (pairs.get(key(album, b, a)) ?? 0),
+    inOrder(album: number, a: number, b: number): boolean {
+      const { tracklists = [], sameAs } = albums[album].real ?? {};
+      for (const tracks of tracklists) {
+        const order = [...tracks];
+        const from = order.indexOf(sameAs?.get(a) ?? a);
+        const to = order.indexOf(sameAs?.get(b) ?? b);
+        if (from >= 0 && to >= 0) return from < to;
+      }
+      return (
+        (pairs.get(key(album, a, b)) ?? 0) > (pairs.get(key(album, b, a)) ?? 0)
+      );
+    },
   };
 }

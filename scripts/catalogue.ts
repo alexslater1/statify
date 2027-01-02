@@ -1,4 +1,10 @@
-import { matchKey, stemKey } from "../src/lib/names.ts";
+import { matchKey } from "../src/lib/names.ts";
+import {
+  trackKey,
+  type Edition,
+  type RealAlbum,
+  type Track,
+} from "../src/lib/realAlbums.ts";
 
 /** Asks MusicBrainz for a path, such as "release", with a search. */
 export type Ask = <Answer>(
@@ -11,30 +17,6 @@ export interface PlayedAlbum {
   artist: string;
   title: string;
   songs: string[];
-}
-
-/** An album's real details. Every edition of it on MusicBrainz shares an ID. */
-export interface RealAlbum {
-  id: string;
-  title: string;
-  /** Album, EP or Single, then any others, such as Live or Compilation. */
-  types: string[];
-  /** Such as 1997-05-21 or 1997. Empty if it isn't known. */
-  released: string;
-  /** One for each number of tracks, the most common first. */
-  editions: Edition[];
-}
-
-export interface Edition {
-  /** How many releases have this many tracks. */
-  releases: number;
-  tracks: Track[];
-}
-
-export interface Track {
-  title: string;
-  /** Milliseconds, or null if it isn't known. */
-  length: number | null;
 }
 
 interface ReleaseGroup {
@@ -155,7 +137,14 @@ async function findRenamed(
       (other.includes(key) || key.includes(other))
     );
   });
-  return bestFit(candidates, songs, ask);
+  // The closest title first, so "Lanterns" before "Lanterns / Sundials"
+  const distance = (c: Candidate) =>
+    Math.abs(titleKey(c.title).length - key.length);
+  return bestFit(
+    candidates.toSorted((a, b) => distance(a) - distance(b)),
+    songs,
+    ask,
+  );
 }
 
 /** What an artist's songs are on, those with the most of them first. */
@@ -283,15 +272,8 @@ function isSameTitle(a: string, b: string): boolean {
   return titleKey(a) === titleKey(b);
 }
 
-// "Ash, Pt. 2", "Ash (Part 2)" or "Ash - Part 2"
-const PART = /\s*(?:-\s*|[([])?\b(?:part|pt)\b\.?\s*(\w+)[)\]]?/gi;
-
-/** A track's title for matching, without tags such as "Live" or "feat. X". */
-export function trackKey(title: string): string {
-  return stemKey(title.replace(PART, " part $1"));
-}
-
-function titleKey(title: string): string {
+/** A title for matching, without "EP". */
+export function titleKey(title: string): string {
   return matchKey(withoutEp(title).replace(/×/g, "x"));
 }
 

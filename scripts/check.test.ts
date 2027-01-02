@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RealAlbum } from "./catalogue.ts";
+import type { RealAlbum } from "../src/lib/realAlbums.ts";
 import { checkAlbum } from "./check.ts";
 
 const MINUTE = 60_000;
@@ -25,6 +25,7 @@ describe("checkAlbum", () => {
   it("trusts an album with the same songs and lengths", () => {
     expect(
       checkAlbum(
+        "Lanterns",
         played((ms) => ms + 900),
         lanterns,
       ),
@@ -39,6 +40,7 @@ describe("checkAlbum", () => {
 
   it("doesn't trust the same songs with other lengths, as if live", () => {
     const check = checkAlbum(
+      "Lanterns",
       played((ms) => ms + 40_000),
       lanterns,
     );
@@ -47,6 +49,7 @@ describe("checkAlbum", () => {
 
   it("allows a few other lengths", () => {
     const check = checkAlbum(
+      "Lanterns",
       played((ms, i) => (i < 2 ? ms + 40_000 : ms)),
       lanterns,
     );
@@ -55,6 +58,7 @@ describe("checkAlbum", () => {
 
   it("doesn't trust one that's missing over a fifth of the songs", () => {
     const check = checkAlbum(
+      "Lanterns",
       [
         ...played((ms) => ms),
         { title: "Fir", length: null },
@@ -65,9 +69,24 @@ describe("checkAlbum", () => {
     expect(check).toMatchObject({ on: 5, songs: 7, ok: false });
   });
 
+  it("doesn't trust a box set that the album is in", () => {
+    const more = ["Fir", "Gorse", "Hazel", "Ivy"].map(
+      (title): [string, number] => [title, MINUTE],
+    );
+    const box = real([
+      ...TITLES.map((title, i): [string, number] => [title, (i + 2) * MINUTE]),
+      ...more,
+    ]);
+    const same = played((ms) => ms);
+    expect(checkAlbum("Lanterns", same, box).ok).toBe(true);
+    const other = { ...box, title: "Lanterns / Sundials" };
+    expect(checkAlbum("Lanterns", same, other).ok).toBe(false);
+  });
+
   it("goes by the songs alone when no lengths are known", () => {
     expect(
       checkAlbum(
+        "Lanterns",
         played(() => null),
         lanterns,
       ).ok,
@@ -75,6 +94,7 @@ describe("checkAlbum", () => {
     const unknown = real(TITLES.map((title) => [title, null]));
     expect(
       checkAlbum(
+        "Lanterns",
         played((ms) => ms),
         unknown,
       ).ok,
@@ -87,8 +107,12 @@ describe("checkAlbum", () => {
       ["Ash (Part 2)", 2 * MINUTE],
     ]);
     for (const title of ["Ash, Pt. 2", "Ash - Part 2", "Ash Part 2"]) {
-      expect(checkAlbum([{ title, length: 2 * MINUTE }], album).ok).toBe(true);
-      expect(checkAlbum([{ title, length: MINUTE }], album).ok).toBe(false);
+      expect(
+        checkAlbum("Lanterns", [{ title, length: 2 * MINUTE }], album).ok,
+      ).toBe(true);
+      expect(
+        checkAlbum("Lanterns", [{ title, length: MINUTE }], album).ok,
+      ).toBe(false);
     }
   });
 });

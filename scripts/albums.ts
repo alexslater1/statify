@@ -18,6 +18,11 @@ import {
 import { buildLibrary } from "../src/lib/library.ts";
 import { matchKey } from "../src/lib/names.ts";
 import { loadExports } from "../src/lib/spotify/exports.ts";
+import {
+  realAlbumKey,
+  trackKey,
+  type RealAlbum,
+} from "../src/lib/realAlbums.ts";
 import { songLength } from "../src/lib/stats/eps.ts";
 import { count } from "../src/lib/stats/top.ts";
 import {
@@ -25,8 +30,6 @@ import {
   findAlbums,
   findNewAlbums,
   NEW_ALBUM_SONGS,
-  trackKey,
-  type RealAlbum,
 } from "./catalogue.ts";
 import { checkAlbum, type PlayedSong } from "./check.ts";
 import { askMusicBrainz } from "./musicbrainz.ts";
@@ -110,12 +113,17 @@ async function addAlbums() {
 /** Notes which albums don't fit what's been played, and says why. */
 function checkAll() {
   const counts = { fits: 0, songsOnly: 0, doubtful: 0, missing: 0 };
-  const isDoubtful = (name: string, songs: PlayedSong[], real: RealAlbum) => {
-    const { on, same, lengths, ok } = checkAlbum(songs, real);
+  const isDoubtful = (
+    title: string,
+    artist: string,
+    songs: PlayedSong[],
+    real: RealAlbum,
+  ) => {
+    const { on, same, lengths, ok } = checkAlbum(title, songs, real);
     counts[!ok ? "doubtful" : lengths > 0 ? "fits" : "songsOnly"]++;
     if (!ok) {
       console.log(
-        `  ${name}: ${on} of ${songs.length} songs are on ${real.title} (${real.types.join(", ")}), and ${same} of ${lengths} lengths match`,
+        `  ${title} by ${artist}: ${on} of ${songs.length} songs are on ${real.title} (${real.types.join(", ")}), and ${same} of ${lengths} lengths match`,
       );
     }
     return !ok;
@@ -126,17 +134,14 @@ function checkAll() {
     .filter((album) => {
       const real = saved.albums[keyOf(album)];
       if (real === null) counts.missing++;
-      return (
-        real &&
-        isDoubtful(`${album.title} by ${album.artist}`, album.songs, real)
-      );
+      return real && isDoubtful(album.title, album.artist, album.songs, real);
     })
     .map(keyOf);
   saved.doubtfulNew = unnamed.flatMap(({ artist, songs }) =>
     (saved.newAlbums[matchKey(artist)] ?? [])
       .filter((real) => {
         const on = songs.filter(({ title }) => hasTrack(real, title));
-        return isDoubtful(`New by ${artist}`, on, real);
+        return isDoubtful(real.title, artist, on, real);
       })
       .map(({ id }) => id),
   );
@@ -214,7 +219,7 @@ function playedSongs(streams: Stream[], songs: Song[]): PlayedSong[] {
 }
 
 function keyOf({ artist, title }: Played): string {
-  return `${matchKey(artist)}/${matchKey(title)}`;
+  return realAlbumKey(matchKey(artist), matchKey(title));
 }
 
 /** Written beside the old file first, so stopping halfway can't spoil it. */
