@@ -28,7 +28,13 @@ export interface RealAlbum {
 export interface Edition {
   /** How many releases have this many tracks. */
   releases: number;
-  tracks: string[];
+  tracks: Track[];
+}
+
+export interface Track {
+  title: string;
+  /** Milliseconds, or null if it isn't known. */
+  length: number | null;
 }
 
 interface ReleaseGroup {
@@ -55,7 +61,7 @@ interface Recording {
 
 interface Release {
   date?: string;
-  media: { tracks?: { title: string }[] }[];
+  media: { tracks?: Track[] }[];
 }
 
 type Candidate = Omit<RealAlbum, "editions">;
@@ -66,6 +72,10 @@ export const BATCH = 10;
 export const NEW_ALBUM_SONGS = 4;
 // Different albums can share a name, but rarely more than this
 const MAX_TRIES = 3;
+// How much of what's been played has to be on an album to stop looking, and to
+// match it at all
+const GOOD_FIT = 0.8;
+const WORST_FIT = 0.5;
 
 /**
  * The real album for each of up to BATCH played ones, or null where there
@@ -94,7 +104,7 @@ export async function findAlbums(
       .toSorted((a, b) => b.count - a.count)
       .map((g) => toCandidate(g, g["first-release-date"]));
     found.push(
-      (await firstThatFits(named, album.songs, ask)) ??
+      (await bestFit(named, album.songs, ask)) ??
         (await findRenamed(album, named, ask)),
     );
   }
@@ -115,7 +125,7 @@ export async function findNewAlbums(
     ({ types }) =>
       types.length === 1 && (types[0] === "Album" || types[0] === "EP"),
   );
-  const left = new Set(songs.map(stemKey));
+  const left = new Set(songs.map(trackKey));
   const found: RealAlbum[] = [];
   for (const candidate of candidates.slice(0, MAX_TRIES)) {
     if (left.size < NEW_ALBUM_SONGS) break;
@@ -145,7 +155,7 @@ async function findRenamed(
       (other.includes(key) || key.includes(other))
     );
   });
-  return firstThatFits(candidates, songs, ask);
+  return bestFit(candidates, songs, ask);
 }
 
 /** What an artist's songs are on, those with the most of them first. */
@@ -154,7 +164,7 @@ async function findBySongs(
   songs: string[],
   ask: Ask,
 ): Promise<Candidate[]> {
-  const wanted = new Set(songs.map(stemKey));
+  const wanted = new Set(songs.map(trackKey));
   const groups = new Map<string, { candidate: Candidate; on: Set<string> }>();
   for (let i = 0; i < songs.length; i += BATCH) {
     const titles = songs
@@ -164,7 +174,7 @@ async function findBySongs(
       query: `artist:${quote(artist)} AND status:official AND (${titles.join(" OR ")})`,
     });
     for (const { title, releases = [] } of recordings) {
-      const key = stemKey(title);
+      const key = trackKey(title);
       if (!wanted.has(key)) continue;
       for (const { date = "", "release-group": group } of releases) {
         let entry = groups.get(group.id);
@@ -189,19 +199,25 @@ async function findBySongs(
     .map(({ candidate }) => candidate);
 }
 
-async function firstThatFits(
+async function bestFit(
   candidates: Candidate[],
   songs: string[],
   ask: Ask,
 ): Promise<RealAlbum | null> {
-  const keys = new Set(songs.map(stemKey));
+  const keys = new Set(songs.map(trackKey));
+  let best: RealAlbum | null = null;
+  let bestShare = 0;
   for (const candidate of candidates.slice(0, MAX_TRIES)) {
     const album = await loadEditions(candidate, ask);
     const tracks = tracksOf(album);
-    const on = [...keys].filter((key) => tracks.has(key)).length;
-    if (on > 0 && on >= keys.size / 2) return album;
+    const share = [...keys].filter((key) => tracks.has(key)).length / keys.size;
+    if (share >= GOOD_FIT) return album;
+    if (share >= WORST_FIT && share > bestShare) {
+      best = album;
+      bestShare = share;
+    }
   }
-  return null;
+  return best;
 }
 
 async function loadEditions(
@@ -215,11 +231,16 @@ async function loadEditions(
   });
   const editions = new Map<number, Edition>();
   for (const { media } of releases) {
-    const tracks = media.flatMap((m) => (m.tracks ?? []).map((t) => t.title));
+    const tracks = media.flatMap((m) =>
+      (m.tracks ?? []).map(({ title, length }) => ({ title, length })),
+    );
     if (tracks.length === 0) continue;
     const same = editions.get(tracks.length);
-    if (same) same.releases++;
-    else editions.set(tracks.length, { releases: 1, tracks });
+    if (same) {
+      same.releases++;
+      // Some releases, such as LPs, often don't give lengths
+      if (lengthsIn(same.tracks) < lengthsIn(tracks)) same.tracks = tracks;
+    } else editions.set(tracks.length, { releases: 1, tracks });
   }
   const dates = releases.flatMap(({ date }) => date || []).toSorted();
   return {
@@ -232,8 +253,14 @@ async function loadEditions(
   };
 }
 
+function lengthsIn(tracks: Track[]): number {
+  return tracks.filter(({ length }) => length !== null).length;
+}
+
 function tracksOf({ editions }: RealAlbum): Set<string> {
-  return new Set(editions.flatMap(({ tracks }) => tracks.map(stemKey)));
+  return new Set(
+    editions.flatMap(({ tracks }) => tracks.map((t) => trackKey(t.title))),
+  );
 }
 
 function toCandidate(group: ReleaseGroup, released = ""): Candidate {
@@ -256,8 +283,16 @@ function isSameTitle(a: string, b: string): boolean {
   return titleKey(a) === titleKey(b);
 }
 
+// "Ash, Pt. 2", "Ash (Part 2)" or "Ash - Part 2"
+const PART = /\s*(?:-\s*|[([])?\b(?:part|pt)\b\.?\s*(\w+)[)\]]?/gi;
+
+/** A track's title for matching, without tags such as "Live" or "feat. X". */
+export function trackKey(title: string): string {
+  return stemKey(title.replace(PART, " part $1"));
+}
+
 function titleKey(title: string): string {
-  return matchKey(withoutEp(title));
+  return matchKey(withoutEp(title).replace(/×/g, "x"));
 }
 
 /** Spotify puts "EP" in titles, as in "Sundials - EP", and MusicBrainz doesn't. */

@@ -43,7 +43,7 @@ export function findEps({ streams, albums }: History): Set<number> {
  * same each time it's played to the end, so it's the most common, or the
  * longest of those.
  */
-function songLength(plays: Map<number, number>): number {
+export function songLength(plays: Map<number, number>): number {
   return [...plays].reduce((a, b) =>
     b[1] > a[1] || (b[1] === a[1] && b[0] > a[0]) ? b : a,
   )[0];

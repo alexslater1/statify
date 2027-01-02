@@ -116,7 +116,8 @@ Spotify's exports don't say what's on an album. `npm run albums` looks up every 
 
 - It sends MusicBrainz artist, album and song names from your exports, but not when or how often you played them.
 - MusicBrainz allows one request a second, so thousands of albums take hours. They're saved as it goes, those with the most tracks played first. Stop it with Ctrl+C, and it carries on from there next time.
-- An album only matches if at least half the songs you've played from it are on the real one. Any it can't find are saved as not found.
+- Albums are found by title, then checked with something that wasn't used to find them: how long the songs are. At least 80% of the songs you've played from it have to be on the real one, and at least half of their lengths, or five, have to be within 5 seconds. Lengths are only known for songs you've played right through more than once, so without any it goes by the songs alone.
+- It lists the doubtful ones at the end and marks them in the file. `npm run albums -- --check` only does the checking.
 
 ### Local database
 

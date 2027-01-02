@@ -13,6 +13,9 @@ const group = (id: string, title: string, more = {}) => ({
 
 const SONGS = ["Ash", "Birch", "Cedar", "Dogwood", "Elm"];
 
+const withLengths = (titles: string[]) =>
+  titles.map((title) => ({ title, length: 180_000 }));
+
 /** MusicBrainz with these albums, and the tracks on each release of them. */
 function musicBrainz(
   groups: ReturnType<typeof group>[],
@@ -26,7 +29,7 @@ function musicBrainz(
       return {
         releases: releases[search["release-group"]].map((tracks) => ({
           date: "2021-02-03",
-          media: [{ tracks: tracks.map((title) => ({ title })) }],
+          media: [{ tracks: withLengths(tracks) }],
         })),
       };
     }
@@ -56,8 +59,8 @@ describe("findAlbums", () => {
         types: ["Album"],
         released: "2020-01-01",
         editions: [
-          { releases: 2, tracks: SONGS },
-          { releases: 1, tracks: [...SONGS, "Fir"] },
+          { releases: 2, tracks: withLengths(SONGS) },
+          { releases: 1, tracks: withLengths([...SONGS, "Fir"]) },
         ],
       },
     ]);
@@ -85,6 +88,17 @@ describe("findAlbums", () => {
       { ep: [["Ash", "Gorse"]], album: [SONGS] },
     );
     expect((await findAlbums([played], ask))[0]?.id).toBe("album");
+  });
+
+  it("takes the one with the most songs when none has nearly all", async () => {
+    const { ask } = musicBrainz(
+      [group("ep", "Lanterns", { count: 9 }), group("album", "Lanterns")],
+      { ep: [SONGS.slice(0, 3)], album: [[...SONGS.slice(1), "Gorse"]] },
+    );
+    const songs = [...SONGS, "Fir"];
+    expect((await findAlbums([{ ...played, songs }], ask))[0]?.id).toBe(
+      "album",
+    );
   });
 
   it("ignores tags on songs and EP in titles", async () => {
