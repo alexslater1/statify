@@ -36,16 +36,20 @@ Drop the `.zip` Spotify sends you, the folder it unzips to, or its streaming his
 
 ## Your privacy
 
-Nothing is uploaded, unless you're me and logged in (see below). Only the music streaming history files are read, not the rest of the export, and they're kept in your browser's storage (IndexedDB) so they're still there next time. From the extended history, only each stream's time, track, artist, album, Spotify ID, length and whether shuffle was on are kept, not details like IP addresses or devices. Remove an export, or one of its files, from the page to delete it.
+Your files are read in your browser, and your listening history is saved to your account. Nobody else who uses Statify can see it. I could, as I run the database it's kept in.
 
-## Syncing
+Only the music streaming history files are read, not the rest of the export. From the extended history, only each stream's time, track, artist, album, Spotify ID, length and whether shuffle was on are kept, not details like IP addresses or devices. Remove an export, or one of its files, from the page to delete it everywhere.
 
-I can log in, and then my exports are the same on all my devices. Nobody else can sign up, so everyone else's stay in their browser.
+## Accounts and syncing
 
-- What's uploaded is what the browser keeps, so no IP addresses or devices. Only my account can read it.
-- Each device keeps its own copy, and syncs when Statify opens and after each change. If two devices change the same export, the last one to sync wins.
+You need an account to use Statify, so your exports are the same on all your devices. The same account works in [Pick](https://github.com/alexslater1/pick), [Relistened](https://github.com/alexslater1/relistened) and [Lineup](https://github.com/alexslater1/lineup), where what you add is public.
+
+- Email addresses aren't shown or checked, and a forgotten password can't be reset by email.
+- Each account has 40 MB, as the apps share a small database. Five years of my extended history takes about 16 MB. A new version of an export needs room alongside the old one until it's uploaded, so if it doesn't fit, remove the old one first.
+- Each device keeps its own copy in the browser's storage (IndexedDB), and syncs when Statify opens and after each change. If two devices change the same export, the last one to sync wins.
 - Two different exports with the same name are both kept, and one gets a new name.
-- Logging out leaves the exports in that browser. Removing one while logged out only removes it there, until I log in again.
+- Logging out hides your exports but leaves that copy in the browser, for when you log in again. To take it off a shared computer, clear the site's data in the browser.
+- Exports added before Statify needed an account go to the first account that logs in on that browser.
 
 ## How it counts
 
@@ -99,7 +103,7 @@ npm install    # once
 npm run dev    # then open http://localhost:5173
 ```
 
-This is enough for everything except logging in, which needs the local database below.
+You also need an account to get past the first page, so set up the local database below.
 
 | Command | What it does |
 |---|---|
@@ -121,7 +125,7 @@ Spotify's exports don't say what's on an album. `npm run albums` looks up every 
 
 ### Local database
 
-Synced exports are kept in a Postgres database on [Supabase](https://supabase.com/). You can run an empty copy. It needs [Docker](https://docs.docker.com/get-started/get-docker/).
+Exports are kept in a Postgres database on [Supabase](https://supabase.com/). You can run an empty copy. It needs [Docker](https://docs.docker.com/get-started/get-docker/).
 
 ```
 npx supabase start    # the first time downloads a few images
@@ -132,7 +136,7 @@ npx supabase stop     # when you're done
 
 Then copy `.env.example` to `.env` and fill it in. `npx supabase status` shows the address (the API URL) and the publishable key. The account is `owner@example.com`, with the password `password`. It only exists in the local database.
 
-The tables are in `db/migrations/`. Only an account marked as the owner can read or change them. `db/access.test.ts` checks that with `npm test`, which doesn't need Docker.
+The tables are in `db/migrations/`, apart from the one of accounts, which Pick's migrations make and `supabase/accounts.sql` copies. People can only read or change their own exports. `db/access.test.ts` checks that with `npm test`, which doesn't need Docker.
 
 ## Publishing
 

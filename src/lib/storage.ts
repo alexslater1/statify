@@ -6,6 +6,39 @@ const DATABASE = "statify";
 const EXPORTS = "exports";
 const MARKS = "sync";
 
+let database = DATABASE;
+
+/**
+ * Keeps this person's exports apart from anyone else's in this browser. The
+ * first to log in also gets the ones added here before that needed an account,
+ * except any that are already in one.
+ */
+export async function openStorage(userId: string): Promise<void> {
+  database = `${DATABASE}-${userId}`;
+  const [exports, marks] = await inStores(
+    "readonly",
+    (stores) => [stores.exports.getAll(), stores.marks.getAll()],
+    DATABASE,
+  );
+  const synced = new Set(
+    (marks.result as SyncMark[])
+      .filter(({ id, edit }) => id !== null && edit === null)
+      .map(({ name }) => name),
+  );
+  const unclaimed = (exports.result as SavedExport[]).filter(
+    ({ name }) => !synced.has(name),
+  );
+  if (unclaimed.length === 0) return;
+  await saveExports(unclaimed);
+  await inStores(
+    "readwrite",
+    (stores) => {
+      for (const { name } of unclaimed) forget(stores, name, false);
+    },
+    DATABASE,
+  );
+}
+
 /** How an export in this browser compares with the account's. */
 export interface SyncMark {
   name: string;
@@ -188,9 +221,9 @@ function withMark(
   request.onsuccess = () => work(request.result as SyncMark | undefined);
 }
 
-function open(): Promise<IDBDatabase> {
+function open(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 2);
+    const request = indexedDB.open(name, 2);
     request.onupgradeneeded = () => {
       const db = request.result;
       for (const store of [EXPORTS, MARKS]) {
@@ -208,8 +241,9 @@ function open(): Promise<IDBDatabase> {
 async function inStores<T>(
   mode: IDBTransactionMode,
   work: (stores: Stores) => T,
+  name = database,
 ): Promise<T> {
-  const db = await open();
+  const db = await open(name);
   try {
     return await new Promise<T>((resolve, reject) => {
       const transaction = db.transaction([EXPORTS, MARKS], mode);

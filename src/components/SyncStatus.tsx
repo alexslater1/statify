@@ -15,7 +15,9 @@ export function SyncStatus({ state, onRetry }: SyncStatusProps) {
         <span className="opening">Syncing your exports…</span>
       ) : (
         <>
-          Couldn't sync your exports, so your devices may not match.
+          {state === "full"
+            ? "Your account is full, so some exports are only in this browser. Remove one you don't need to make room."
+            : "Couldn't sync your exports, so your devices may not match."}
           <button type="button" className="button small" onClick={onRetry}>
             Try again
           </button>

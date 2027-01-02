@@ -10,6 +10,7 @@ import { withoutFile, type Export } from "../lib/spotify/exports.ts";
 import {
   forgetExports,
   forgetFile,
+  openStorage,
   saveExports,
   savedExports,
 } from "../lib/storage.ts";
@@ -33,8 +34,6 @@ export interface Exports {
    * its last file.
    */
   removeFile(name: string, fileName: string): void;
-  /** Whether changes here reach the owner's other devices. */
-  synced: boolean;
   /** Goes up each time a change has been kept in this browser. */
   changes: number;
   /** Shows what's in this browser's storage, after syncing has changed it. */
@@ -44,10 +43,9 @@ export interface Exports {
 /**
  * The exports the user has added, kept in this browser so they're still there
  * next time. Adds happen one at a time: files chosen while others are being
- * read, or before the saved exports are open, are ignored. With `synced`,
- * exports removed here are removed from the owner's account too.
+ * read, or before the saved exports are open, are ignored.
  */
-export function useExports(synced: boolean): Exports {
+export function useExports(userId: string): Exports {
   const [exports, setExports] = useState<Export[] | null>(null);
   const [reading, setReading] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -78,7 +76,8 @@ export function useExports(synced: boolean): Exports {
 
   useEffect(() => {
     let open = true;
-    savedExports()
+    openStorage(userId)
+      .then(savedExports)
       .catch(() => [])
       .then((saved) => {
         if (!open) return;
@@ -88,7 +87,7 @@ export function useExports(synced: boolean): Exports {
     return () => {
       open = false;
     };
-  }, [showSaved]);
+  }, [userId, showSaved]);
 
   const reopen = useCallback(async () => {
     let saved: SavedExport[];
@@ -170,7 +169,7 @@ export function useExports(synced: boolean): Exports {
     (name: string) => {
       show(current.current.filter((ex) => ex.name !== name));
       setNotice({ error: false, text: `Removed ${name}.` });
-      forgetExports([name], synced).then(
+      forgetExports([name], true).then(
         () => setChanges((n) => n + 1),
         () =>
           setNotice({
@@ -179,7 +178,7 @@ export function useExports(synced: boolean): Exports {
           }),
       );
     },
-    [show, synced],
+    [show],
   );
 
   const removeFile = useCallback(
@@ -199,10 +198,7 @@ export function useExports(synced: boolean): Exports {
           : `Removed ${file}, the last file in ${name}, so the export is gone too.`,
       });
       // Without its last file, the whole export goes
-      (rest
-        ? forgetFile(name, file, synced)
-        : forgetExports([name], synced)
-      ).then(
+      (rest ? forgetFile(name, file, true) : forgetExports([name], true)).then(
         () => setChanges((n) => n + 1),
         () =>
           setNotice({
@@ -211,7 +207,7 @@ export function useExports(synced: boolean): Exports {
           }),
       );
     },
-    [show, synced],
+    [show],
   );
 
   return {
@@ -221,7 +217,6 @@ export function useExports(synced: boolean): Exports {
     add,
     remove,
     removeFile,
-    synced,
     changes,
     reopen,
   };

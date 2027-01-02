@@ -25,6 +25,12 @@
   gap: 16px;
 }
 
+.person {
+  color: var(--ink-2);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
 .account {
   padding: 4px 0;
   border: 0;

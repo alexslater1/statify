@@ -6,6 +6,7 @@ import type { SavedExport } from "./saved.ts";
 import {
   forgetExports,
   forgetFile,
+  openStorage,
   saveExports,
   savedExports,
   savedNames,
@@ -57,12 +58,32 @@ let phone: IDBFactory;
 
 const switchTo = (device: IDBFactory) => (globalThis.indexedDB = device);
 
-beforeEach(() => {
+beforeEach(async () => {
   account = new FakeAccount();
   laptop = new IDBFactory();
   phone = new IDBFactory();
   switchTo(laptop);
+  await openStorage("alex");
 });
+
+/** Puts exports where they were kept before Statify needed an account. */
+function keepWithoutAccount(version: number, stores: Record<string, object[]>) {
+  return new Promise<void>((resolve) => {
+    const request = indexedDB.open("statify", version);
+    request.onupgradeneeded = () => {
+      for (const [name, rows] of Object.entries(stores)) {
+        const store = request.result.createObjectStore(name, {
+          keyPath: "name",
+        });
+        for (const row of rows) store.put(row);
+      }
+    };
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+  });
+}
 
 /** Adds an export on the laptop and syncs it to the phone. */
 async function onBoth(ex: SavedExport) {
@@ -181,20 +202,55 @@ describe("sync", () => {
 
   it("uploads what was kept before Statify could sync", async () => {
     const ex = saved("2026-09", "2026-09");
-    await new Promise<void>((resolve) => {
-      const request = indexedDB.open("statify", 1);
-      request.onupgradeneeded = () =>
-        request.result
-          .createObjectStore("exports", { keyPath: "name" })
-          .put(ex);
-      request.onsuccess = () => {
-        request.result.close();
-        resolve();
-      };
-    });
+    switchTo(new IDBFactory());
+    await keepWithoutAccount(1, { exports: [ex] });
+    await openStorage("alex");
     await sync(account);
     await sync(account);
     expect(await savedExports()).toEqual([ex]);
     expect(account.uploads).toBe(1);
+  });
+
+  it("keeps two people's exports in one browser apart", async () => {
+    const sams = new FakeAccount();
+    await saveExports([saved("2026-09", "2026-09")]);
+    await sync(account);
+    await openStorage("sam");
+    expect(await sync(sams)).toBe(false);
+    expect(await savedNames()).toEqual([]);
+    await openStorage("alex");
+    expect(await sync(account)).toBe(false);
+    expect(await savedNames()).toEqual(["2026-09"]);
+  });
+});
+
+describe("openStorage", () => {
+  beforeEach(() => switchTo(new IDBFactory()));
+
+  it("gives exports from before accounts to the first to log in", async () => {
+    await keepWithoutAccount(2, {
+      exports: [saved("2026-09", "2026-09")],
+      sync: [],
+    });
+    await openStorage("sam");
+    await sync(account);
+    expect(account.names()).toEqual(["2026-09"]);
+    await openStorage("kim");
+    expect(await savedNames()).toEqual([]);
+    await openStorage("sam");
+    expect(await savedNames()).toEqual(["2026-09"]);
+  });
+
+  it("leaves out ones that are already in an account, unless changed", async () => {
+    const names = ["2025-11", "2026-09", "2026-10"];
+    await keepWithoutAccount(2, {
+      exports: names.map((name) => saved(name, name)),
+      sync: [
+        { name: "2025-11", id: 1, edit: null, removed: false },
+        { name: "2026-09", id: 2, edit: "x", removed: false },
+      ],
+    });
+    await openStorage("sam");
+    expect(await savedNames()).toEqual(["2026-09", "2026-10"]);
   });
 });

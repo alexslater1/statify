@@ -8,8 +8,8 @@ import { TooltipProvider } from "./components/TooltipProvider.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { useHash } from "./components/useHash.ts";
 import { account } from "./data/exports.ts";
-import { useOwner } from "./data/useOwner.ts";
 import { useSync } from "./data/useSync.ts";
+import { useName, useUser } from "./data/useUser.ts";
 import { buildLibrary } from "./lib/library.ts";
 import { datesQuery, homeHref, pagePath, parseRoute } from "./lib/route.ts";
 import { periodIn } from "./lib/stats/dates.ts";
@@ -29,21 +29,23 @@ export default function App() {
 }
 
 function Site() {
-  const owner = useOwner();
-  const {
-    exports,
-    reading,
-    notice,
-    add,
-    remove,
-    removeFile,
-    synced,
-    changes,
-    reopen,
-  } = useExports(owner === true);
+  const userId = useUser();
+  if (userId) return <Stats userId={userId} />;
+  return (
+    <>
+      <TopBar history={null} dates={null} />
+      <main>{userId === null && <Login />}</main>
+    </>
+  );
+}
+
+function Stats({ userId }: { userId: string }) {
+  const name = useName(userId);
+  const { exports, reading, notice, add, remove, removeFile, changes, reopen } =
+    useExports(userId);
   const { state: syncState, retry } = useSync(
     account,
-    synced && exports !== null,
+    exports !== null,
     changes,
     reopen,
   );
@@ -53,7 +55,6 @@ function Site() {
   );
   const hash = useHash();
   const path = pagePath(hash);
-  const loggingIn = path === "#/login" && !owner;
   const route = useMemo(() => parseRoute(hash), [hash]);
   const { dates } = route;
   const period = useMemo(
@@ -85,11 +86,6 @@ function Site() {
     document.title = title;
   }, [title]);
 
-  useEffect(() => {
-    // Replaced, so the back button doesn't return to the login screen
-    if (owner && path === "#/login") window.location.replace("#/");
-  }, [owner, path]);
-
   // What was clicked is gone on the new page, so its tooltip goes too, and
   // the keyboard and screen readers start from the top
   const main = useRef<HTMLElement>(null);
@@ -120,7 +116,12 @@ function Site() {
 
   return (
     <>
-      <TopBar history={library?.history ?? null} dates={dates} owner={owner} />
+      <TopBar
+        history={library?.history ?? null}
+        dates={dates}
+        name={name}
+        loggedIn
+      />
       <FileDrop
         onDrop={(picked) => {
           // The overview says how adding them goes
@@ -129,20 +130,11 @@ function Site() {
         }}
       />
       <main ref={main} tabIndex={-1}>
-        {!loggingIn && syncState && (
-          <SyncStatus state={syncState} onRetry={retry} />
-        )}
-        {loggingIn ? (
-          <Login />
-        ) : exports === null ? (
+        {syncState && <SyncStatus state={syncState} onRetry={retry} />}
+        {exports === null ? (
           <p className="lede opening">Opening your data…</p>
         ) : view === null ? (
-          <Welcome
-            onAdd={add}
-            reading={reading}
-            notice={notice}
-            synced={synced}
-          />
+          <Welcome onAdd={add} reading={reading} notice={notice} />
         ) : route.page === "artist" ? (
           <ArtistPage key={path} {...view} artist={artist} />
         ) : route.page === "song" ? (
@@ -158,7 +150,6 @@ function Site() {
             onRemoveFile={removeFile}
             reading={reading}
             notice={notice}
-            synced={synced}
           />
         )}
       </main>

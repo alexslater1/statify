@@ -3,18 +3,20 @@
   "project_id": "statify",
 
   "api": {
-    "schemas": ["public", "statify"],
+    "schemas": ["public", "accounts", "statify"],
   },
 
   "db": {
     // The tables come from db/migrations, which dbmate runs after this starts.
     // The API won't start without its schema, so that's made here.
     "migrations": { "enabled": false },
-    "seed": { "sql_paths": ["./schema.sql"] },
+    "seed": { "sql_paths": ["./schema.sql", "./accounts.sql"] },
   },
 
   "auth": {
-    "enable_signup": false,
+    "enable_signup": true,
+    // There's nothing to send confirmation emails with
+    "email": { "enable_confirmations": false },
   },
 
   // Statify only needs the database, its API and login

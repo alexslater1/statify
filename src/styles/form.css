@@ -23,8 +23,13 @@
   font-size: 16px;
 }
 
-.form [role="alert"] {
+.form [role="alert"],
+.form-note {
   margin: 0;
+}
+
+.form-note {
+  color: var(--ink-2);
 }
 
 .form .button {

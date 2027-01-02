@@ -6,19 +6,16 @@ import "../styles/top-bar.css";
 import { Search } from "./Search.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 
-/**
- * `history` is what can be searched, or null before there's any. `owner` is
- * whether the owner is logged in, or null until that's known.
- */
-export function TopBar({
-  history,
-  dates,
-  owner,
-}: {
+interface TopBarProps {
+  /** What can be searched, or null before there's any. */
   history: History | null;
   dates: Period | null;
-  owner: boolean | null;
-}) {
+  /** The name of whoever is logged in, or null until it's known. */
+  name?: string | null;
+  loggedIn?: boolean;
+}
+
+export function TopBar({ history, dates, name, loggedIn }: TopBarProps) {
   return (
     <header className="top-bar">
       <a className="brand" href={homeHref(dates)}>
@@ -27,12 +24,8 @@ export function TopBar({
       </a>
       {history && <Search history={history} dates={dates} />}
       <div className="bar-end">
-        {owner === false && (
-          <a className="account" href="#/login">
-            Log in
-          </a>
-        )}
-        {owner && (
+        {name && <span className="person">{name}</span>}
+        {loggedIn && (
           <button className="account" type="button" onClick={logOut}>
             Log out
           </button>

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
+const ACCOUNTS = new URL("../supabase/accounts.sql", import.meta.url);
 const MIGRATIONS = new URL("./migrations/", import.meta.url);
 
 // The parts of Supabase the migrations and access rules rely on
@@ -12,22 +13,27 @@ const SUPABASE = `
   grant usage on schema auth to anon, authenticated;
   create function auth.jwt() returns jsonb language sql stable as
     $$ select current_setting('request.jwt.claims', true)::jsonb $$;
+  create function auth.uid() returns uuid language sql stable as
+    $$ select (auth.jwt() ->> 'sub')::uuid $$;
+  create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
 `;
 
-const visitor = { role: "anon", claims: {} };
-const owner = {
-  role: "authenticated",
-  claims: { app_metadata: { owner: true } },
-};
-const otherAccount = {
-  role: "authenticated",
-  claims: { app_metadata: {}, user_metadata: { owner: true } },
-};
+const ALEX = "00000000-0000-0000-0000-00000000000a";
+const SAM = "00000000-0000-0000-0000-00000000000b";
+
+interface Person {
+  role: string;
+  claims: { sub?: string };
+}
+const visitor: Person = { role: "anon", claims: {} };
+const alex: Person = { role: "authenticated", claims: { sub: ALEX } };
+const sam: Person = { role: "authenticated", claims: { sub: SAM } };
 
 const db = new PGlite();
 
 beforeAll(async () => {
   await db.exec(SUPABASE);
+  await db.exec(readFileSync(ACCOUNTS, "utf8"));
   // dbmate makes the schema and this table before it runs the first migration
   await db.exec(`
     create schema statify;
@@ -39,10 +45,10 @@ beforeAll(async () => {
   }
   // 1 is in use, 2 would replace it, and 3 was given up on
   await db.exec(`
-    insert into statify.exports (name, ready, created_at) values
-      ('2026-09', true, now() - interval '9 days'),
-      ('2026-09', false, now()),
-      ('2025-11', false, now() - interval '2 days');
+    insert into statify.exports (user_id, name, ready, created_at) values
+      ('${ALEX}', '2026-09', true, now() - interval '9 days'),
+      ('${ALEX}', '2026-09', false, now()),
+      ('${ALEX}', '2025-11', false, now() - interval '2 days');
     insert into statify.export_files values
       (1, '2026-09/StreamingHistory_music_0.json', 'old'),
       (2, '2026-09/StreamingHistory_music_0.json', 'new');
@@ -50,7 +56,7 @@ beforeAll(async () => {
 });
 
 /** Runs queries as the API would for this person, then undoes them. */
-function runAs(person: typeof visitor | typeof owner, ...queries: string[]) {
+function runAs(person: Person, ...queries: string[]) {
   return db.transaction(async (tx) => {
     await tx.query("select set_config('request.jwt.claims', $1, true)", [
       JSON.stringify(person.claims),
@@ -87,40 +93,85 @@ describe("a visitor", () => {
   );
 });
 
-describe("an account without the owner mark", () => {
+describe("someone else's account", () => {
   it.each(READ)("sees nothing with: %s", async (query) => {
-    expect((await runAs(otherAccount, query)).rows).toEqual([]);
+    expect((await runAs(sam, query)).rows).toEqual([]);
   });
 
-  it.each(ADD)("can't run: %s", async (query) => {
-    await expect(runAs(otherAccount, query)).rejects.toThrow(
-      "row-level security",
-    );
+  it.each([
+    `insert into statify.exports (user_id, name) values ('${ALEX}', '2027-01')`,
+    ADD[1],
+  ])("can't run: %s", async (query) => {
+    await expect(runAs(sam, query)).rejects.toThrow("row-level security");
   });
 
   // Postgres hides the rows instead of refusing the query
   it.each(CHANGE)("changes nothing with: %s", async (query) => {
-    expect((await runAs(otherAccount, query)).affectedRows).toBe(0);
+    expect((await runAs(sam, query)).affectedRows).toBe(0);
+  });
+
+  it("can have an export with the same name, leaving the first", async () => {
+    const { rows } = await runAs(
+      sam,
+      "insert into statify.exports (name) values ('2026-09')",
+      "select statify.finish_upload(max(id)) from statify.exports",
+      "reset role",
+      "select user_id from statify.exports where ready order by user_id",
+    );
+    expect(rows).toEqual([{ user_id: ALEX }, { user_id: SAM }]);
   });
 });
 
-describe("the owner", () => {
+describe("someone logged in", () => {
   it.each([...ADD, ...CHANGE])("can run: %s", async (query) => {
-    expect((await runAs(owner, query)).affectedRows).toBe(1);
+    expect((await runAs(alex, query)).affectedRows).toBe(1);
   });
 
   it("replaces an export only once the new one is finished", async () => {
     const ready = "select id from statify.exports where ready";
-    expect((await runAs(owner, ready)).rows).toEqual([{ id: 1 }]);
-    expect((await runAs(owner, FINISH, ready)).rows).toEqual([{ id: 2 }]);
+    expect((await runAs(alex, ready)).rows).toEqual([{ id: 1 }]);
+    expect((await runAs(alex, FINISH, ready)).rows).toEqual([{ id: 2 }]);
   });
 
   it("clears up the replaced export's files and old unfinished uploads", async () => {
     const files = "select content from statify.export_files";
-    expect((await runAs(owner, FINISH, files)).rows).toEqual([
+    expect((await runAs(alex, FINISH, files)).rows).toEqual([
       { content: "new" },
     ]);
     const exports = "select id from statify.exports";
-    expect((await runAs(owner, FINISH, exports)).rows).toEqual([{ id: 2 }]);
+    expect((await runAs(alex, FINISH, exports)).rows).toEqual([{ id: 2 }]);
+  });
+});
+
+describe("the space each person gets", () => {
+  const add = (path: string, megabytes: number) =>
+    `insert into statify.export_files
+      values (1, '${path}', repeat('x', ${megabytes} * 1024 * 1024))`;
+
+  it("has room for 40 MB, unfinished uploads included", async () => {
+    await runAs(alex, add("a", 20), add("b", 19));
+    await expect(runAs(alex, add("a", 20), add("b", 20))).rejects.toThrow(
+      "This account is full",
+    );
+  });
+
+  it("can't be got round by making a small file bigger", async () => {
+    const grow =
+      "update statify.export_files set content = repeat('x', 41 * 1024 * 1024)";
+    await expect(runAs(alex, `${grow} where export_id = 1`)).rejects.toThrow(
+      "This account is full",
+    );
+  });
+
+  it("isn't used up by anyone else", async () => {
+    const { affectedRows } = await runAs(
+      alex,
+      add("a", 39),
+      `select set_config('request.jwt.claims', '{"sub": "${SAM}"}', true)`,
+      "insert into statify.exports (name) values ('2026-09')",
+      `insert into statify.export_files
+        select id, 'a', repeat('x', 39 * 1024 * 1024) from statify.exports`,
+    );
+    expect(affectedRows).toBe(1);
   });
 });
