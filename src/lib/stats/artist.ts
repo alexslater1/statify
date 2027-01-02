@@ -1,5 +1,6 @@
 import { isPlay, type History, type Stream } from "../history.ts";
-import { streamsIn, type Period } from "./period.ts";
+import { topAlbums, type AlbumListen, type AlbumTotal } from "./albums.ts";
+import { inPeriod, streamsIn, type Period } from "./period.ts";
 import { series, type Bucket } from "./series.ts";
 import { count, topSongs, type SongTotal } from "./top.ts";
 
@@ -70,6 +71,23 @@ export function artistStats(
     years: [...byYear].map(([year, ms]) => ({ year, ...standing(ms, artist) })),
     topSongs: topSongs(own),
   };
+}
+
+/**
+ * One artist's albums by how many times they were listened to in full in
+ * `period`. `all` is from findAlbumListens.
+ */
+export function artistAlbums(
+  { albums }: History,
+  all: AlbumListen[],
+  period: Period,
+  artist: number,
+): AlbumTotal[] {
+  return topAlbums(
+    all.filter(
+      (l) => albums[l.album].artist === artist && inPeriod(l.day, period),
+    ),
+  );
 }
 
 /** `artist`'s place in `totals`, each artist's listening time. */

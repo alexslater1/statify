@@ -3,8 +3,13 @@ import { buildLibrary } from "../lib/library.ts";
 import { loadExports } from "../lib/spotify/exports.ts";
 import { calendarYear, periodIn } from "../lib/stats/dates.ts";
 import type { Period } from "../lib/stats/period.ts";
-import { historyFile, stream } from "../test/fixtures.ts";
-import { text } from "../test/render.tsx";
+import {
+  extendedFile,
+  extendedRow,
+  historyFile,
+  stream,
+} from "../test/fixtures.ts";
+import { html, text } from "../test/render.tsx";
 import { ArtistPage } from "./ArtistPage.tsx";
 
 const library = buildLibrary(
@@ -51,6 +56,57 @@ describe("ArtistPage", () => {
 
   it("leaves out top songs when none were played for long enough", () => {
     expect(page("Al Placeholder")).not.toContain("Top songs");
+  });
+
+  describe("albums", () => {
+    const play = (day: string, album: string, tracks: string, name: string) =>
+      [...tracks].map((track, i) => ({
+        ...extendedRow(`${day}T10:${10 + i * 3}:00Z`, track, name),
+        master_metadata_album_album_name: album,
+      }));
+    const library = buildLibrary(
+      loadExports([
+        extendedFile("history", "Audio_2025", [
+          ...play("2024-12-01", "Night Shift", "ABCDEFG", "Jo Example"),
+          ...play("2025-01-01", "Night Shift", "ABCDEFG", "Jo Example"),
+          ...play("2025-01-02", "Sundials", "HIJK", "Jo Example"),
+          ...play("2025-01-03", "Lanterns", "ABCDEFG", "Al Placeholder"),
+          ...play("2025-01-04", "Skipped", "A", "The Test Pilots"),
+        ]),
+      ]),
+    );
+    const page = (name: string, dates: Period | null = null) => (
+      <ArtistPage
+        library={library}
+        dates={dates}
+        period={periodIn(library.period!, dates)}
+        dateFilter="[dates]"
+        artist={library.history.artists.find((a) => a.name === name)}
+      />
+    );
+    const sub =
+      "By how many times you listened to all or most of them in one sitting.";
+
+    it("ranks only theirs, with EPs apart", () => {
+      const words = text(page("Jo Example"));
+      expect(words).toContain(
+        `Top albums ${sub} 1 Night Shift 2 Top EPs ${sub} 1 Sundials 1`,
+      );
+      expect(words).not.toContain("Lanterns");
+    });
+
+    it("only counts the dates chosen, and keeps them in links", () => {
+      const in2025 = page("Jo Example", calendarYear("2025"));
+      expect(text(in2025)).toContain(`Top albums ${sub} 1 Night Shift 1`);
+      expect(html(in2025)).toContain(
+        'href="#/album/joexample/nightshift?from=2025-01-01&amp;to=2025-12-31"',
+      );
+    });
+
+    it("leaves them out when there are none", () => {
+      expect(text(page("Al Placeholder"))).not.toContain("Top EPs");
+      expect(text(page("The Test Pilots"))).not.toContain("Top albums");
+    });
   });
 
   it("says when the artist isn't in the exports", () => {

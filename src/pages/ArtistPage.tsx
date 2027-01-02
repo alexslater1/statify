@@ -6,6 +6,7 @@ import { Card } from "../components/Card.tsx";
 import { MonthColumns } from "../components/MonthColumns.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { StatTiles } from "../components/StatTiles.tsx";
+import { TopAlbums } from "../components/TopAlbums.tsx";
 import { YearTable } from "../components/YearTable.tsx";
 import {
   countOf,
@@ -14,9 +15,10 @@ import {
   formatPercent,
   formatRank,
 } from "../lib/format.ts";
-import type { Artist, History } from "../lib/history.ts";
+import type { Artist } from "../lib/history.ts";
 import { songHref } from "../lib/route.ts";
-import { artistStats } from "../lib/stats/artist.ts";
+import type { Library } from "../lib/library.ts";
+import { artistAlbums, artistStats } from "../lib/stats/artist.ts";
 import type { Period } from "../lib/stats/period.ts";
 import type { View } from "./view.ts";
 import "../styles/overview.css";
@@ -30,7 +32,7 @@ interface ArtistPageProps extends View {
 
 /** One artist: how much the user has listened to them, and when. */
 export function ArtistPage({
-  library: { history },
+  library,
   dates,
   period,
   dateFilter,
@@ -46,7 +48,7 @@ export function ArtistPage({
             <Listening
               // Other dates start each list from the top again
               key={`${period.first} ${period.last}`}
-              history={history}
+              library={library}
               period={period}
               dates={dates}
               artist={artist}
@@ -69,12 +71,12 @@ function NotPlayed() {
 }
 
 function Listening({
-  history,
+  library: { history, albumListens, epListens },
   period,
   dates,
   artist,
 }: {
-  history: History;
+  library: Library;
   period: Period;
   dates: Period | null;
   artist: Artist;
@@ -82,6 +84,14 @@ function Listening({
   const stats = useMemo(
     () => artistStats(history, period, artist.id),
     [history, period, artist],
+  );
+  const albums = useMemo(
+    () => artistAlbums(history, albumListens, period, artist.id),
+    [history, albumListens, period, artist],
+  );
+  const eps = useMemo(
+    () => artistAlbums(history, epListens, period, artist.id),
+    [history, epListens, period, artist],
   );
   if (stats.ms === 0) return <NotPlayed />;
   return (
@@ -185,6 +195,13 @@ function Listening({
           </Card>
         )}
       </div>
+      <TopAlbums
+        history={history}
+        dates={dates}
+        albums={albums}
+        eps={eps}
+        oneArtist
+      />
     </>
   );
 }

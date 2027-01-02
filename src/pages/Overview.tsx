@@ -15,6 +15,7 @@ import { MonthColumns } from "../components/MonthColumns.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { StatTiles } from "../components/StatTiles.tsx";
 import { savedEach, type Each } from "../components/topChoice.ts";
+import { TopAlbums } from "../components/TopAlbums.tsx";
 import { TopEach } from "../components/TopEach.tsx";
 import { dataProblems } from "../lib/coverage.ts";
 import { addDays, weekday } from "../lib/dates.ts";
@@ -32,13 +33,9 @@ import {
   WEEKDAYS,
 } from "../lib/format.ts";
 import type { Artist, History, Stream } from "../lib/history.ts";
-import { albumHref, artistHref, songHref } from "../lib/route.ts";
+import { artistHref, songHref } from "../lib/route.ts";
 import type { Export } from "../lib/spotify/exports.ts";
-import {
-  topAlbums,
-  type AlbumListen,
-  type AlbumTotal,
-} from "../lib/stats/albums.ts";
+import { topAlbums, type AlbumListen } from "../lib/stats/albums.ts";
 import { newArtists } from "../lib/stats/discovery.ts";
 import {
   inPeriod,
@@ -196,24 +193,6 @@ function Listening({
   );
   const artistName = (id: number | null) =>
     id === null ? null : artists[id].name;
-  const topAlbumsCard = (
-    <TopInFull
-      id="top-albums"
-      what="albums"
-      items={stats.topAlbums}
-      history={history}
-      dates={dates}
-    />
-  );
-  const topEpsCard = (
-    <TopInFull
-      id="top-eps"
-      what="EPs"
-      items={stats.topEps}
-      history={history}
-      dates={dates}
-    />
-  );
 
   return (
     <>
@@ -313,17 +292,12 @@ function Listening({
         </Card>
       </div>
       {/* AlbumListens says why if there are none */}
-      {stats.topAlbums.length > 0 && stats.topEps.length > 0 ? (
-        <div className="card-pair">
-          {topAlbumsCard}
-          {topEpsCard}
-        </div>
-      ) : (
-        <>
-          {stats.topAlbums.length > 0 && topAlbumsCard}
-          {stats.topEps.length > 0 && topEpsCard}
-        </>
-      )}
+      <TopAlbums
+        history={history}
+        dates={dates}
+        albums={stats.topAlbums}
+        eps={stats.topEps}
+      />
       <TopEach
         history={history}
         streams={streams}
@@ -380,57 +354,6 @@ function Listening({
         exports={exports}
       />
     </>
-  );
-}
-
-/** Albums or EPs by how many times they've been listened to in full. */
-function TopInFull({
-  id,
-  what,
-  items,
-  history: { albums, artists },
-  dates,
-}: {
-  id: string;
-  what: "albums" | "EPs";
-  items: AlbumTotal[];
-  history: History;
-  dates: Period | null;
-}) {
-  return (
-    <Card
-      title={`Top ${what}`}
-      sub={scrollSub(
-        "By how many times you listened to all or most of them in one sitting.",
-        items.length > BARS_SHOWN,
-      )}
-    >
-      <RankedBars
-        id={id}
-        label={`${what === "EPs" ? "EPs" : "Albums"} by times listened to in full`}
-        items={items}
-        row={({ album, listens, ms }) => {
-          const { title, artist } = albums[album];
-          return {
-            key: album,
-            name: title,
-            href: albumHref(albums[album], artists[artist], dates),
-            by: artists[artist].name,
-            byHref: artistHref(artists[artist], dates),
-            value: listens,
-            valueText: formatNumber(listens),
-            tip: {
-              value: countOf(listens, "listen"),
-              lines: [
-                title,
-                artists[artist].name,
-                `${formatHours(ms)} in those listens`,
-              ],
-            },
-          };
-        }}
-      />
-    </Card>
   );
 }
 
