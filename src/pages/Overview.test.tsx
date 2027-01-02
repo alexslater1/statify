@@ -104,6 +104,16 @@ describe("Overview", () => {
       );
     });
 
+    it("has how many albums, and listens to them, in the totals", () => {
+      const again = rows.map((row) => ({
+        ...row,
+        ts: row.ts.replace("2025-01-01", "2025-01-03"),
+      }));
+      const words = extended([...rows, ...again, ...ep]);
+      expect(words).toContain("Songs 9 Albums 1 2 listens in full Days");
+      expect(extended(rows.slice(1))).toContain("Songs 4 Days listened");
+    });
+
     it("ranks albums by times listened to in full", () => {
       const words = extended(rows);
       expect(words).toContain(

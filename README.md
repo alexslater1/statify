@@ -8,7 +8,7 @@ Stats from your Spotify listening history, in a web app that runs in your browse
 
 **Your listening**
 
-- Totals: time, plays, artists, songs and days listened
+- Totals: time, plays, artists, songs, albums listened to in full and days listened
 - Hours and new artists each month, how long you listened every day, and which days and hours you listen most
 - Every artist and song you've played and every album and EP you've listened to in full, most first
 - Your top 5 artists, songs and albums for every month or week

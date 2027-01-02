@@ -359,6 +359,8 @@ function Listening({
 
 function Totals({ stats }: { stats: Stats }) {
   const t = stats.totals;
+  const albums = stats.topAlbums;
+  const albumListens = albums.reduce((sum, a) => sum + a.listens, 0);
   return (
     <StatTiles
       stats={[
@@ -366,6 +368,16 @@ function Totals({ stats }: { stats: Stats }) {
         { label: "Plays", value: formatNumber(t.plays) },
         { label: "Artists", value: formatNumber(t.artists) },
         { label: "Songs", value: formatNumber(t.songs) },
+        // AlbumListens says why if there are none
+        ...(albums.length > 0
+          ? [
+              {
+                label: "Albums",
+                value: formatNumber(albums.length),
+                note: `${countOf(albumListens, "listen")} in full`,
+              },
+            ]
+          : []),
         {
           label: "Days listened",
           value: formatNumber(t.activeDays),
