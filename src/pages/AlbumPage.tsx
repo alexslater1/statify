@@ -11,7 +11,6 @@ import {
   formatDay,
   formatHours,
   formatNumber,
-  formatPercent,
   formatRank,
 } from "../lib/format.ts";
 import type { Album, History } from "../lib/history.ts";
@@ -139,7 +138,7 @@ function Listening({
           />
         </Card>
       )}
-      <div className={stats.missed.length > 0 ? "card-pair" : "card-single"}>
+      <div className="card-single">
         {stats.topSongs.length > 0 && (
           <Card
             title="Tracks"
@@ -161,35 +160,6 @@ function Listening({
                 tip: {
                   value: countOf(plays, "play"),
                   lines: [songs[song].title, `${formatHours(ms)} in all`],
-                },
-              })}
-            />
-          </Card>
-        )}
-        {stats.missed.length > 0 && (
-          <Card
-            title="Tracks you leave out"
-            sub={scrollSub(
-              "By how many of your full listens didn't include them.",
-              stats.missed.length > BARS_SHOWN,
-            )}
-          >
-            <RankedBars
-              id="missed"
-              label={`Tracks left out of full listens to ${album.title}`}
-              items={stats.missed}
-              row={({ song, missed, of }) => ({
-                key: song,
-                name: songs[song].title,
-                href: songHref(songs[song], artist, dates),
-                value: missed / of,
-                valueText: `${formatNumber(missed)} of ${formatNumber(of)}`,
-                tip: {
-                  value: `Left out of ${formatPercent(missed / of)}`,
-                  lines: [
-                    songs[song].title,
-                    `${formatNumber(missed)} of ${countOf(of, "full listen")}`,
-                  ],
                 },
               })}
             />

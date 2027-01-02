@@ -44,18 +44,16 @@ describe("AlbumPage", () => {
     );
   });
 
-  it("ranks its tracks, and those left out of listens", () => {
+  it("ranks its tracks", () => {
     const words = text(page("Night Shift"));
     expect(words).toContain(
       "in full listens or not. 1 A 5 2 B 4 3 C 4 4 E 3 5 D 2",
     );
-    expect(words).toContain("didn't include them. 1 D 2 of 4 2 E 1 of 4");
   });
 
   it("only counts the dates chosen, and keeps them in links", () => {
     const last = page("Night Shift", calendarYear("2024"));
     expect(text(last)).toContain("Full listens 1 last on 30 Dec 2024");
-    expect(text(last)).not.toContain("Tracks you leave out");
     expect(html(last)).toContain(
       'href="#/song/thetestpilots/a?from=2024-01-01&amp;to=2024-12-31"',
     );
