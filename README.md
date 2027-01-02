@@ -108,6 +108,15 @@ This is enough for everything except logging in, which needs the local database 
 | `npm run format` | Formats the code with Prettier |
 | `npm run typecheck` | Checks the TypeScript types |
 | `npm run build` | Checks types and builds the site into `dist/` |
+| `npm run albums` | Looks up the real album behind each one you've played |
+
+### Real albums
+
+Spotify's exports don't say what's on an album. `npm run albums` looks up every album in the exports in `data/` on [MusicBrainz](https://musicbrainz.org/), a public music database, and saves its real track list, type and release date in `data/albums.json`. It also finds new albums that account data doesn't name. The app doesn't use the file yet.
+
+- It sends MusicBrainz artist, album and song names from your exports, but not when or how often you played them.
+- MusicBrainz allows one request a second, so thousands of albums take hours. They're saved as it goes, those with the most tracks played first. Stop it with Ctrl+C, and it carries on from there next time.
+- An album only matches if at least half the songs you've played from it are on the real one. Any it can't find are saved as not found.
 
 ### Local database
 

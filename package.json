@@ -11,6 +11,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "albums": "node scripts/albums.ts",
     "db:migrate": "dbmate --url postgres://postgres:postgres@127.0.0.1:54322/postgres?sslmode=disable --migrations-table statify.schema_migrations --no-dump-schema up",
     "db:seed": "supabase db query --file supabase/owner.sql"
   },
